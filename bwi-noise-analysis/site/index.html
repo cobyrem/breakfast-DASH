@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BWI Runway 28 Noise Routing</title>
+<meta name="claude:search" content="An analysis of departure routes from an airport's longest runway, comparing how many homes each route puts under loud, low-altitude overflights. An interactive map shows homes from OpenStreetMap, modelled noise footprints and flight tracks coloured by altitude, with a climb-profile chart and a comparison table. Similar to an airport noise study or a departure-procedure proposal.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: civic noise study, newspaper graphics desk; plain, exact, no hype.
+   IDEA: an aeronautical departure chart (RNAV plate) laid over the neighbourhoods it flies across.
+   PICTURE: a large chart-style map: homes as ink dots, noise footprint in magenta, tracks banded by altitude.
+   COLOUR and TYPE: chart white, chart blue water/labels, RNAV magenta for noise and the selected track; Barlow Condensed labels, Barlow text.
+   LAYOUT: finding + three figures, then the map at full width with route chips, then profile, table, method. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#fbfbf8,#101417);--ink:light-dark(#14181c,#e9edf0);--mute:light-dark(#5b646c,#9aa5ae);
+ --line:light-dark(#d9dde0,#2a3238);--panel:light-dark(#ffffff,#161c20);
+ --mag:light-dark(#a3195b,#ff5fa2);--blue:light-dark(#1f5fa8,#79b0ff);--home:light-dark(#2b3137,#cfd6dc)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.cond{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:600}
+h1{font-size:clamp(32px,4.6vw,50px);line-height:1.05;margin:0 0 14px;text-wrap:balance;max-width:24ch}
+h2{font-size:30px;line-height:1.1;margin:0 0 10px;text-wrap:balance}
+h3{font-size:21px;margin:22px 0 6px}
+p{max-width:70ch;margin:0 0 12px}
+a{color:var(--blue)}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.lead{font-size:18px;color:var(--ink);max-width:68ch}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:0;margin-top:22px;border-top:2px solid var(--ink)}
+.fig1{padding:14px 18px 14px 0;border-bottom:1px solid var(--line)}
+.fig1 b{display:block;font:700 clamp(34px,4vw,46px)/1 "Barlow Condensed",sans-serif;white-space:nowrap}
+.fig1 span{color:var(--mute);font-size:15px}
+.fig1.hi b{color:var(--mag)}
+.mapband{background:var(--panel);border-block:1px solid var(--line)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.chip{font:600 16px "Barlow Condensed",sans-serif;min-height:44px;padding:8px 14px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:22px;cursor:pointer;text-align:left}
+.chip[aria-pressed=true]{border-color:var(--mag);background:var(--mag);color:#fff}
+.chip:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.mapgrid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;align-items:start}
+@media(max-width:900px){.mapgrid{grid-template-columns:minmax(0,1fr)}}
+.fig{position:relative;min-height:340px}.fig>svg,.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+#map{aspect-ratio:1.45;min-height:360px;border:1px solid var(--line);background:light-dark(#f4f5f1,#0d1114);border-radius:4px;touch-action:none}
+#tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:14px;padding:6px 9px;border-radius:4px;display:none;white-space:nowrap;z-index:2}
+.side h3{margin-top:0}
+.legend{font-size:14px;color:var(--mute)}
+.legend div{display:flex;align-items:center;gap:8px;margin:5px 0}
+.sw{width:16px;height:12px;border-radius:2px;flex:none}
+.stat{border-top:1px solid var(--line);padding:8px 0;display:flex;justify-content:space-between;gap:10px;font-size:15px}
+.stat b{font-variant-numeric:tabular-nums;white-space:nowrap}
+#prof{height:300px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:600 15px "Barlow Condensed",sans-serif;text-align:right;color:var(--mute);border-bottom:2px solid var(--ink)}
+th:first-child,td:first-child{text-align:left}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.sel td{background:light-dark(#f7e6ee,#2a1520)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px 48px}
+.note{font-size:14px;color:var(--mute)}
+ul{padding-left:20px;max-width:70ch}li{margin:4px 0}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+#loading{color:var(--mute)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<section class="band"><div class="wrap">
+<h1 id="headline">A 3-mile bend south of Columbia could cut homes under loud BWI departures by 72%</h1>
+<p class="lead" id="lede">Westbound jets leaving BWI's longest runway, 10/28 (10,502 ft), have flown almost straight out since the 2024 procedure change: over Hanover, along the south edge of Elkridge, then over north and east Columbia while still below 6,000 ft. I checked that track and four alternatives against 181,000 OpenStreetMap buildings and a noise model. An RNAV route that bends left over the Jessup–Savage industrial corridor, then turns back to the same exit fix, puts 2,077 homes at or above 65 dBA instead of 7,418. It adds 3 NM to the trip.</p>
+<div class="figs" id="figs">
+<div class="fig1"><b>7,418</b><span>homes ≥ 65 dBA on today's track</span></div>
+<div class="fig1 hi"><b>2,077</b><span>with the +3 NM bend (−72%)</span></div>
+<div class="fig1"><b>286</b><span>homes ≥ 70 dBA with a +1 NM bend, down from 1,795</span></div>
+<div class="fig1"><b>≈ 6,000 ft</b><span>above ground, a 737 overhead falls below 65 dBA</span></div>
+</div>
+<p class="note" style="margin-top:10px">Homes are OpenStreetMap residential buildings; an apartment building counts as 10 households. Levels are modelled single-event maximums (Lmax, dBA) averaged across a fleet mix of light, typical (737/A320) and heavy jets. They are not measurements.</p>
+</div></section>
+
+<section class="band mapband"><div class="wrap">
+<h2>Where each route is loud</h2>
+<p>Pick a route. Shaded squares are the 150 m blocks of homes it puts above 60 dBA. The track is coloured by the typical jet's height above the ground. Hover over or tap a shaded block to read its level.</p>
+<div class="chips" id="chips" role="group" aria-label="Route"></div>
+<div class="mapgrid">
+ <div class="fig" id="mapbox"><canvas id="map" aria-label="Map of homes, noise footprint and departure track"></canvas><div id="tip"></div></div>
+ <div class="side">
+  <h3 id="rname">Route</h3>
+  <div id="rstats"></div>
+  <h3>Key</h3>
+  <div class="legend">
+   <div><span class="sw" style="background:var(--home);opacity:.5"></span>Homes (OSM)</div>
+   <div><span class="sw" style="background:#f2b6d0"></span>60–65 dBA: clearly noticeable</div>
+   <div><span class="sw" style="background:#df5f9a"></span>65–70 dBA: intrusive</div>
+   <div><span class="sw" style="background:#a3195b"></span>70–75 dBA: loud, interrupts talk</div>
+   <div><span class="sw" style="background:#4a0626"></span>75+ dBA: very loud</div>
+   <div><span class="sw" style="background:linear-gradient(90deg,#e8251a,#f2a20c,#1f9e6e,#1f5fa8)"></span>Track: under 1,500 ft → over 6,000 ft</div>
+  </div>
+ </div>
+</div>
+<p id="loading">Loading data…</p>
+</div></section>
+
+<section class="band"><div class="wrap two">
+<div>
+<h2>How high is high enough</h2>
+<p>For a 737-class jet climbing on reduced thrust, the model puts the level directly underneath at:</p>
+<table id="heights"><thead><tr><th>Level under the jet</th><th>Height above ground</th><th>What it is like</th></tr></thead><tbody></tbody></table>
+<p class="note" style="margin-top:10px">Heavier jets reach each level about 1.5–2× higher. Off to the side, sound arriving at a shallow angle loses another 3–10 dB to the ground and the air. The FAA screens airspace changes for noise only below 10,000 ft above ground; this study counts a home as affected once it hears 60 dBA or more.</p>
+</div>
+<div>
+<h2>Climb along the selected route</h2>
+<p class="note">Height above field vs distance from brake release. The dashed lines mark the 65 dBA and 60 dBA heights from the table.</p>
+<div class="fig" id="prof"><svg id="profsvg" role="img" aria-label="Climb profiles"></svg></div>
+</div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+<h2>Every route compared</h2>
+<div class="scroll"><table class="stack" id="cmp"><thead><tr><th>Route</th><th>Homes ≥ 60 dBA</th><th>≥ 65</th><th>≥ 70</th><th>≥ 75</th><th>Track to WONCE</th></tr></thead><tbody></tbody></table></div>
+<p class="note" style="margin-top:8px">Track lengths are measured from brake release to waypoint WONCE (west of Columbia). "Extra" is relative to today's procedure.</p>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap two" id="findings">
+<div>
+<h2>What the numbers say</h2>
+<h3>Elkridge is mostly out of the loud zone already</h3>
+<p>On today's track, 163 Elkridge homes get 65 dBA or more, almost all on the south edge near Dorsey Run Road, where JLENN sits. An early right turn like the 2015 procedure puts about 3,000 Elkridge homes in that range. The 2024 amendment already did most of what can be done for Elkridge on Runway 28.</p>
+<h3>Columbia carries most of today's noise</h3>
+<p>East and north Columbia hold 5,861 of the 7,418 homes at 65 dBA or more. The jets cross between 4 and 10 NM from brake release, at about 3,900–5,500 ft above ground. That is low enough to be loud and too high for the turn to have been planned around homes. The +3 NM route takes Columbia's count to zero by crossing south-west Columbia above 7,000 ft.</p>
+<h3>Hanover cannot be fixed by routing</h3>
+<p>Hanover keeps 700–840 homes at 65 dBA or more on every route except the early right turn, which just moves that noise into Elkridge. Jets cannot turn before about 500 ft and need a turn radius of over 2 km, so the first 3 NM past the runway land in the same place whichever way they go.</p>
+</div>
+<div>
+<h2>Who gains, who pays</h2>
+<div class="scroll"><table class="stack" id="areas"><thead><tr><th>Homes ≥ 65 dBA</th><th>Today</th><th>+1 NM</th><th>+3 NM</th></tr></thead><tbody></tbody></table></div>
+<p class="note" style="margin-top:8px">Community boxes are rough rectangles, not legal boundaries.</p>
+<h3>The cost lands on Jessup, Savage and North Laurel</h3>
+<p>The +3 NM route raises this area from 30 to 1,255 homes at 65 dBA or more; the +1 NM route raises it to 3,119. The +3 NM route keeps more of its low-altitude flying over industrial and institutional land along I-95 and Route 1. Allowing up to 6 NM extra found almost the same route (+3.4 NM), so +3 NM is the point of diminishing returns. Every home at 60 dBA or more counts too, and that total also falls, from 22,023 to about 12,500. The noise is not just being moved around.</p>
+<h3>What it would take</h3>
+<ul>
+<li>A request through the BWI Community Roundtable to the Maryland Aviation Administration (MAA) and the FAA to amend the Runway 28 RNAV departures: new waypoints in place of JLENN.</li>
+<li>FAA checks that this model skips: separation from 33L arrivals and from DCA, IAD and Andrews traffic, airspace near Fort Meade, and climb gradients for every fleet type.</li>
+<li>An FAA AEDT noise study on radar tracks and a NEPA review, with notice to the communities newly overflown.</li>
+<li>At about 3 NM, 45 kg of extra fuel per 737 departure, roughly 140 kg of CO₂.</li>
+</ul>
+</div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+<h2>Method</h2>
+<div class="two">
+<div>
+<h3>Data</h3>
+<ul>
+<li><b>Runways</b>: OpenStreetMap <code>aeroway=runway</code>. 10/28 is 10,502 ft (3.2 km), the longest; 15R/33L is 9,500 ft.</li>
+<li><b>Homes</b>: <span id="nb">…</span> OSM buildings, classified by <code>building=*</code> tag and by residential land-use polygons. Garages, sheds and commercial footprints are excluded. Untyped buildings outside any mapped land use count as 0.7 of a home.</li>
+<li><b>Today's procedure</b>: heading 285° to 644 ft, direct JLENN (39°10′41″N 76°45′18″W, near Dorsey Run Rd), then track 295° to WONCE (39°13′12″N 76°58′10″W), per BWI Roundtable and Maryland Aviation Administration material.</li>
+</ul>
+<h3>Search</h3>
+<p>Each candidate route flies runway heading for 0.3–4 NM past the runway end, then two free RNAV waypoints, then WONCE. Turns are fly-by arcs of 2.2 km radius (about 190 kt at 22° bank). A differential-evolution search, refined with Nelder-Mead, minimises "dB-homes": for each home, the decibels above 60, summed. Track length to WONCE is capped at +1, +3 or +6 NM over today's procedure.</p>
+</div>
+<div>
+<h3>Noise model</h3>
+<ul>
+<li>Climb profiles shaped like FAA AEDT standard departures: typical (737-800/A320, 65% of flights), light (25%, 3 dB quieter, steeper) and heavy (10%, 5 dB louder, shallower).</li>
+<li>Lmax from slant distance using a CFM56-class noise-power-distance curve at departure thrust, 2.5 dB lower after cutback at about 1,200 ft.</li>
+<li>Lateral attenuation for low sound angles, after SAE AIR 5662.</li>
+<li>Terrain rises about 14 ft/km west of the field. The Patapsco valley at Elkridge sits lower than this, which makes the Elkridge figures slightly pessimistic (noisier).</li>
+</ul>
+<h3>Limits</h3>
+<ul>
+<li>A screening model, not an FAA AEDT study. Real tracks spread ±0.3 NM or so, and controllers vector many jets off the procedure once they are above 3,000 ft.</li>
+<li>OSM coverage is good here but not complete; apartment unit counts are estimated.</li>
+<li>Airspace interactions (DCA/IAD/ADW flows, 33L arrivals, Fort Meade) are not modelled. Any change needs FAA design, safety review and NEPA environmental review.</li>
+</ul>
+</div>
+</div>
+<p class="note">Sources: <a href="https://maa.maryland.gov/wp-content/uploads/2025/06/MAA-Post-Implementation-Analysis-Presentation.pdf">MAA post-implementation analysis (2025)</a> · <a href="https://maa.maryland.gov/wp-content/uploads/2022/02/BWI_Proposed_Procedure_Changes_Refresher_20220215_FINAL.pdf">BWI proposed procedure changes (2022)</a> · <a href="https://cc.howardcountymd.gov/council-members/district-4/airplane-noise">Howard County Council: airplane noise</a> · <a href="https://www.globalair.com/airport/fixdetails.aspx?fix=JLENN">JLENN</a> / <a href="https://www.globalair.com/airport/fixdetails.aspx?fix=WONCE">WONCE</a> fix data · Map data © OpenStreetMap contributors, ODbL.</p>
+</div></section>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+let D=null,sel=null,names=[];
+const B={s:39.10,n:39.27,w:-77.00,e:-76.645},K=Math.cos(39.18*Math.PI/180);
+const lvlCol=l=>l>=75?'#4a0626':l>=70?'#a3195b':l>=65?'#df5f9a':'#f2b6d0';
+const altCol=a=>a<1500?'#e8251a':a<3000?'#f2a20c':a<6000?'#1f9e6e':'#1f5fa8';
+const PLACES=[["Elkridge",39.2126,-76.7136],["Hanover",39.1929,-76.7241],["Columbia",39.2037,-76.861],["Ellicott City",39.2673,-76.7983],["Odenton",39.084,-76.70],["Jessup",39.149,-76.775],["Savage",39.137,-76.823],["Linthicum",39.205,-76.653],["Fort Meade",39.105,-76.74],["Clarksville",39.207,-76.945]];
+const cv=$('#map'),tip=$('#tip');
+let proj,cellsPx=[];
+function draw(){
+ if(!D)return;
+ const r=cv.getBoundingClientRect(),dpr=devicePixelRatio||1;
+ cv.width=r.width*dpr;cv.height=r.height*dpr;
+ const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);
+ const W=r.width,H=r.height,sx=W/((B.e-B.w)*K),sy=H/(B.n-B.s),s=Math.min(sx,sy);
+ const ox=(W-(B.e-B.w)*K*s)/2,oy=(H-(B.n-B.s)*s)/2;
+ proj=(la,lo)=>[ox+(lo-B.w)*K*s,oy+(B.n-la)*s];
+ const probe=document.createElement('i');document.body.appendChild(probe);const C=v=>{probe.style.color=`var(${v})`;return getComputedStyle(probe).color};
+ const home=C('--home'),ink=C('--ink'),bg=C('--bg'),mag=C('--mag'),blue=C('--blue');probe.remove();
+ g.clearRect(0,0,W,H);
+ g.fillStyle=home;g.globalAlpha=.22;
+ const hp=Math.max(1.2,150/111132*s);
+ for(const [la,lo,w] of D.homes){const [x,y]=proj(la,lo);g.fillRect(x-hp/2,y-hp/2,hp,hp)}
+ g.globalAlpha=1;
+ const R=D.routes[sel];cellsPx=[];
+ const cp=Math.max(2,150/111132*s*1.05);
+ for(const [la,lo,w,l] of R.cells){if(l<60)continue;const [x,y]=proj(la,lo);g.fillStyle=lvlCol(l);g.globalAlpha=.85;g.fillRect(x-cp/2,y-cp/2,cp,cp);cellsPx.push([x,y,w,l])}
+ g.globalAlpha=1;
+ for(const n of names){if(n===sel)continue;const t=D.routes[n].track;g.strokeStyle=ink;g.globalAlpha=.28;g.lineWidth=1.2;g.setLineDash([4,4]);g.beginPath();t.lat.forEach((la,i)=>{const [x,y]=proj(la,t.lon[i]);i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke()}
+ g.setLineDash([]);g.globalAlpha=1;
+ for(const rw of D.runways){g.strokeStyle=ink;g.lineWidth=3.5;g.beginPath();rw.geometry.forEach((p,i)=>{const [x,y]=proj(p.lat,p.lon);i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke()}
+ const t=R.track;g.lineWidth=4;g.lineCap='round';
+ for(let i=1;i<t.lat.length;i++){const a=proj(t.lat[i-1],t.lon[i-1]),b=proj(t.lat[i],t.lon[i]);g.strokeStyle=altCol(t.agl_typ_ft[i]);g.beginPath();g.moveTo(...a);g.lineTo(...b);g.stroke()}
+ g.font='600 14px "Barlow Condensed",sans-serif';g.textBaseline='middle';
+ const lab=(txt,la,lo,col,dx=6)=>{const [x,y]=proj(la,lo);if(x<0||x>W||y<0||y>H)return;g.lineWidth=3;g.strokeStyle=bg;g.strokeText(txt,x+dx,y);g.fillStyle=col;g.fillText(txt,x+dx,y)};
+ for(const [n,la,lo] of PLACES)lab(n,la,lo,blue,-20);
+ for(const [n,[la,lo]] of Object.entries(D.fixes)){const [x,y]=proj(la,lo);g.fillStyle=mag;g.beginPath();g.moveTo(x,y-6);g.lineTo(x+6,y+5);g.lineTo(x-6,y+5);g.closePath();g.fill();lab(n,la,lo,mag,9)}
+ R.waypoints.slice(2,-1).forEach((p,i)=>{if(!sel.startsWith('Optimised'))return;const [x,y]=proj(p[0],p[1]);g.strokeStyle=mag;g.lineWidth=2;g.strokeRect(x-5,y-5,10,10);lab('WP'+(i+1),p[0],p[1],mag,9)});
+ lab('BWI',39.1754,-76.6683,ink,8);
+ const km=5/111.32*K*s,[bx,by]=[16,H-18];g.strokeStyle=ink;g.lineWidth=2;g.beginPath();g.moveTo(bx,by);g.lineTo(bx+km,by);g.stroke();g.fillStyle=ink;g.fillText('5 km',bx+km+6,by);
+}
+function stats(){
+ const R=D.routes[sel],C=D.routes[names[0]];
+ $('#rname').textContent=sel;
+ const row=(k,v)=>`<div class="stat"><span>${k}</span><b>${v}</b></div>`;
+ const d=(a,b)=>{const x=Math.round(a-b);return x===0?'':` (${x>0?'+':'−'}${fmt(Math.abs(x))})`};
+ $('#rstats').innerHTML=[60,65,70,75].map(t=>row(`Homes ≥ ${t} dBA`,fmt(R.homes[t])+(sel===names[0]?'':d(R.homes[t],C.homes[t])))).join('')+row('Track to WONCE',R.len_to_wonce_nm.toFixed(1)+' NM'+(sel===names[0]?'':` (${R.extra_nm>=0?'+':'−'}${Math.abs(R.extra_nm).toFixed(1)})`));
+ for(const tr of document.querySelectorAll('#cmp tbody tr'))tr.classList.toggle('sel',tr.dataset.n===sel);
+ for(const b of document.querySelectorAll('.chip'))b.setAttribute('aria-pressed',b.dataset.n===sel);
+ prof();
+}
+function choose(n){sel=n;try{localStorage.setItem('bwi28-route',n)}catch(e){}draw();stats()}
+const ps=$('#profsvg');
+function prof(){
+ if(!D)return;const W=ps.clientWidth,H=ps.clientHeight,m={l:52,r:12,t:10,b:34},narrow=W<520;
+ const t=D.routes[sel].track,X=d=>m.l+d/22*(W-m.l-m.r),Y=a=>H-m.b-a/12000*(H-m.t-m.b);
+ const cols={light:'#1f9e6e',typical:'var(--mag)',heavy:'#1f5fa8'};
+ let s='';
+ for(let a=0;a<=12000;a+=3000)s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(a)}" y2="${Y(a)}" stroke="var(--line)"/><text x="${m.l-6}" y="${Y(a)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${narrow?a/1000+'k':fmt(a)}</text>`;
+ for(let d=0;d<=22;d+=narrow?5:2)s+=`<text x="${X(d)}" y="${H-m.b+16}" text-anchor="middle" font-size="12" fill="var(--mute)">${d}</text>`;
+ s+=`<text x="${W-m.r}" y="${H-4}" text-anchor="end" font-size="12" fill="var(--mute)">NM from brake release</text>`;
+ for(const L of ['65','60']){const a=D.overhead_height_ft[L][0];s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(a)}" y2="${Y(a)}" stroke="var(--ink)" stroke-dasharray="5 4" opacity=".55"/><text x="${m.l+6}" y="${Y(a)-5}" font-size="12" fill="var(--ink)">${L} dBA overhead</text>`}
+ for(const p of ['light','typical','heavy']){const pts=t.dist_nm.map((d,i)=>d<=22?`${X(d).toFixed(1)},${Y(Math.min(t.alt_afe_ft[p][i],12000)).toFixed(1)}`:null).filter(Boolean).join(' ');s+=`<polyline points="${pts}" fill="none" stroke="${cols[p]}" stroke-width="${p==='typical'?3:2}"/>`;
+  const k=t.dist_nm.findIndex(d=>d>=(p==='heavy'?17:p==='typical'?12:6.5));if(k>0)s+=`<text x="${X(t.dist_nm[k])+4}" y="${Y(t.alt_afe_ft[p][k])+(p==='heavy'?14:-6)}" font-size="13" font-weight="600" fill="${cols[p]}">${p}</text>`}
+ ps.innerHTML=s;
+}
+const pro=new ResizeObserver(prof);pro.observe(ps);
+const mro=new ResizeObserver(draw);mro.observe(cv);
+cv.addEventListener('pointermove',e=>{
+ const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;let best=null,bd=64;
+ for(const c of cellsPx){const d=(c[0]-x)**2+(c[1]-y)**2;if(d<bd){bd=d;best=c}}
+ if(!best){tip.style.display='none';return}
+ tip.textContent=`${best[3].toFixed(0)} dBA · ${best[2]<2?'~1 home':fmt(best[2])+' homes'} in this 150 m block`;
+ tip.style.display='block';tip.style.left=Math.min(x+12,r.width-220)+'px';tip.style.top=(y+12)+'px';
+});
+cv.addEventListener('pointerleave',()=>tip.style.display='none');
+fetch('results.json').then(r=>r.json()).then(d=>{
+ D=d;names=Object.keys(d.routes);
+ $('#loading').remove();
+ $('#nb').textContent=fmt(d.stats.buildings);
+ $('#chips').innerHTML=names.map(n=>`<button class="chip" data-n="${esc(n)}" aria-pressed="false">${esc(n)}</button>`).join('');
+ for(const b of document.querySelectorAll('.chip'))b.addEventListener('click',()=>choose(b.dataset.n));
+ const A=Object.keys(d.areas),rt=[names[0],names[3],names[4]];
+ $('#areas tbody').innerHTML=A.map(a=>`<tr><td>${esc(a)}</td>${rt.map(n=>`<td class="n">${fmt(d.routes[n].by_area[a]['65'])}</td>`).join('')}</tr>`).join('');
+ $('#cmp tbody').innerHTML=names.map(n=>{const r=d.routes[n];return `<tr data-n="${esc(n)}"><td>${esc(n)}</td>${[60,65,70,75].map(t=>`<td class="n">${fmt(r.homes[t])}</td>`).join('')}<td class="n">${r.len_to_wonce_nm.toFixed(1)} NM${r.extra_nm?` (${r.extra_nm>0?'+':'−'}${Math.abs(r.extra_nm).toFixed(1)})`:''}</td></tr>`}).join('');
+ for(const tr of document.querySelectorAll('#cmp tbody tr'))tr.addEventListener('click',()=>choose(tr.dataset.n));
+ const desc={'75':'Very loud; like a vacuum cleaner at arm’s length','70':'Loud; outdoor conversation stops','65':'Intrusive; clearly dominates the street','60':'Noticeable; like normal conversation','55':'Faint over daytime suburban background'};
+ $('#heights tbody').innerHTML=['75','70','65','60','55'].map(L=>`<tr><td>${L} dBA</td><td class="n">${fmt(d.overhead_height_ft[L][0])} ft</td><td>${desc[L]}</td></tr>`).join('');
+ let saved=null;try{saved=localStorage.getItem('bwi28-route')}catch(e){}
+ choose(names.includes(saved)?saved:names[0]);
+}).catch(()=>{$('#loading').textContent='The route data could not be loaded.'});
+}
+</script>
+</body>
+</html>
