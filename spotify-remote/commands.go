@@ -172,6 +172,12 @@ func (c *Client) run(ctx context.Context, args []string, out io.Writer) error {
 	case "liked", "likes", "liked-songs":
 		return c.cmdLiked(ctx, out)
 
+	case "dj":
+		if err := c.playURI(ctx, djURI); err != nil {
+			return err
+		}
+		return say("Playing your DJ.")
+
 	case "queue":
 		return c.cmdQueue(ctx, out)
 
@@ -645,6 +651,10 @@ func (c *Client) playTrack(ctx context.Context, it *Item, out io.Writer) error {
 	fmt.Fprintf(out, "Playing %s.\n", it.Describe())
 	return nil
 }
+
+// djURI is Spotify's DJ. The ID is the same for every account. Spotify doesn't
+// document it, but playing it as a playlist starts DJ (tested on iPhone, Dec 2026).
+const djURI = "spotify:playlist:37i9dQZF1EYkqdzj48dyYq"
 
 // playURI plays a single track/episode, or a whole album/artist/playlist/show.
 func (c *Client) playURI(ctx context.Context, uri string) error {

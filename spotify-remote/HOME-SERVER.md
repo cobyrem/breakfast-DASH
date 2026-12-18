@@ -136,7 +136,7 @@ sentence. To see how a request will be understood without playing anything:
 | What's on | what's playing, what song is this, who sings this, what's next, what did I just listen to |
 | Modes | shuffle on/off, repeat this song, repeat the playlist, turn repeat off |
 | Volume | turn it up, quieter, volume 40 |
-| Play | play kendrick lamar, play some drake, play some lofi, play something chill, play humble by kendrick lamar, play the song hey jude, play my road trip playlist, play the album rumours, play the new sza album, play my liked songs, play the huberman lab podcast, play the latest episode of the daily, play the audiobook project hail mary, shuffle my gym playlist, play my liked songs on shuffle, a Spotify link |
+| Play | play kendrick lamar, play some drake, play some lofi, play something chill, play humble by kendrick lamar, play the song hey jude, play my road trip playlist, play the album rumours, play the new sza album, play my liked songs, play my dj, play the huberman lab podcast, play the latest episode of the daily, play the audiobook project hail mary, shuffle my gym playlist, play my liked songs on shuffle, a Spotify link |
 | Queue | queue up levitating, add levitating to the queue, play blinding lights next |
 | Library | like this, save this, unlike it, add this to gym, add levitating to my gym playlist, remove this from gym, make a playlist called summer drives, list my playlists |
 | Devices | move it to the kitchen speaker, what devices are there |

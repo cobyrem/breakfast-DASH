@@ -151,6 +151,7 @@ func TestToolArgs(t *testing.T) {
 		{"spotify_control", map[string]any{"action": "set_volume", "volume": float64(35)}, []string{"volume", "35"}},
 		{"spotify_control", map[string]any{"action": "repeat_all"}, []string{"repeat", "all"}},
 		{"spotify_play", map[string]any{"what": "liked_songs"}, []string{"liked"}},
+		{"spotify_play", map[string]any{"what": "dj"}, []string{"dj"}},
 		{"spotify_play", map[string]any{"what": "playlist", "query": "Road Trip"}, []string{"playlist", "Road Trip"}},
 		{"spotify_play", map[string]any{"what": "link", "query": "https://open.spotify.com/album/A1"}, []string{"play", "https://open.spotify.com/album/A1"}},
 		{"spotify_add_to_queue", map[string]any{"song": "levitating"}, []string{"add", "levitating"}},

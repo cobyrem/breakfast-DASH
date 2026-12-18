@@ -130,6 +130,8 @@ const (
 	thisSong = `(?:this|it|that|this song|this track|that song|the song|this one)`
 	plWord   = `(?:\s+playlist)?`
 	device   = `(?:\s+(?:speaker|device))?`
+	// Spotify's DJ: "dj", "my dj", "the ai dj", "spotify dj", "dj x"
+	dj = `(?:(?:my|the|spotify|spotify's|spotifys) )?(?:ai )?dj(?: x)?`
 )
 
 var numberWords = map[string]int{"once": 1, "one": 1, "a": 1, "twice": 2, "two": 2, "2": 2, "three": 3, "thrice": 3, "3": 3, "four": 4, "4": 4, "five": 5, "5": 5}
@@ -193,6 +195,7 @@ var rules = []rule{
 	r(`(?:(?:move|transfer|send)(?: it| this| the music| music| playback| spotify)?|(?:switch|play|put) (?:it|this|the music|music|playback|spotify)) (?:on|to|over to) (?:the |my )?(.+?)`+device, func(m []string) [][]string { return [][]string{{"transfer", m[1]}} }),
 
 	// Playing things
+	r(dj, one("dj")),
 	r(`(?:play|put on|listen to|start) (.+?) (?:on shuffle|shuffled|with shuffle(?: on)?|in shuffle mode|on random)|shuffle play (.+)`, func(m []string) [][]string {
 		return append([][]string{{"shuffle", "on"}}, playArgs(m[1]+m[2])...)
 	}),
@@ -202,6 +205,7 @@ var rules = []rule{
 
 var playRules = []rule{
 	r(`(?:the |my )?(.+?) (?:speaker|device|tv)`, func(m []string) [][]string { return [][]string{{"transfer", m[1]}} }),
+	r(dj, one("dj")),
 	r(`(?:my )?(?:liked|likes|liked songs|liked music|favorites|favourites|favorite songs|saved songs|library)`, one("liked")),
 	r(`(?:the )?(?:album|record) (.+)|(?:the )?(?:new |latest |newest )?(.+?) (?:album|record)`, func(m []string) [][]string { return [][]string{{"album", m[1] + m[2]}} }),
 	r(`(?:my |the )?playlist (.+)|(?:my |the )?(.+?) playlist`, func(m []string) [][]string { return [][]string{{"playlist", m[1] + m[2]}} }),
@@ -279,7 +283,7 @@ func (c *Client) cmdSay(ctx context.Context, text string, quiet bool, out io.Wri
 			return err
 		}
 		switch args[0] {
-		case "next", "prev", "play", "song", "artist", "album", "playlist", "liked", "podcast", "episode", "audiobook", "transfer":
+		case "next", "prev", "play", "song", "artist", "album", "playlist", "liked", "dj", "podcast", "episode", "audiobook", "transfer":
 			changed = true
 		}
 	}

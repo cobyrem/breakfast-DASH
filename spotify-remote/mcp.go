@@ -208,11 +208,11 @@ var mcpTools = []map[string]any{
 	{
 		"name": "spotify_play",
 		"description": "Find something and start playing it. Use 'song' unless the user clearly means an artist, " +
-			"album, one of their playlists ('my ... playlist'), their liked songs, a podcast, an episode or an audiobook. " +
+			"album, one of their playlists ('my ... playlist'), their liked songs, Spotify's DJ, a podcast, an episode or an audiobook. " +
 			"A song plays inside its album, so 'next' continues the album.",
 		"inputSchema": schema(map[string]any{
-			"what":  enum("Kind of thing to play.", "song", "artist", "album", "playlist", "liked_songs", "podcast", "episode", "audiobook", "link"),
-			"query": str("Name to search for (song title and/or artist, playlist name, ...) or a Spotify link/URI when what=link. Not needed for liked_songs."),
+			"what":  enum("Kind of thing to play.", "song", "artist", "album", "playlist", "liked_songs", "dj", "podcast", "episode", "audiobook", "link"),
+			"query": str("Name to search for (song title and/or artist, playlist name, ...) or a Spotify link/URI when what=link. Not needed for liked_songs or dj."),
 		}, "what"),
 	},
 	{
@@ -310,6 +310,8 @@ func toolArgs(name string, a map[string]any) ([]string, error) {
 		switch what {
 		case "liked_songs":
 			return []string{"liked"}, nil
+		case "dj":
+			return []string{"dj"}, nil
 		case "link":
 			if err := need("query"); err != nil {
 				return nil, err

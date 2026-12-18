@@ -174,6 +174,7 @@ so the service finds the token.
 | "play the album Rumours" | `spot album rumours` |
 | "play my road trip playlist" | `spot playlist road trip` (your playlists first, then public ones) |
 | "play my liked songs" | `spot liked` |
+| "play my DJ" / "DJ" | `spot dj` (Spotify's AI DJ) |
 | "play the Huberman podcast" | `spot podcast huberman lab` |
 | "play the latest Rogan episode" | `spot episode joe rogan` |
 | "play Project Hail Mary" | `spot audiobook project hail mary` |

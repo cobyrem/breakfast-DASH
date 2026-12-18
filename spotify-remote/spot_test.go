@@ -194,6 +194,22 @@ func TestSearchesDoNotSendMarketFromToken(t *testing.T) {
 	}
 }
 
+func TestDJPlaysTheDJPlaylist(t *testing.T) {
+	f, c := setup(t)
+	f.on("PUT /v1/me/player/play", noContent)
+	out, err := run(t, c, "dj")
+	if err != nil {
+		t.Fatal(err)
+	}
+	plays := f.find("PUT", "/v1/me/player/play")
+	if len(plays) != 1 || plays[0].Body["context_uri"] != "spotify:playlist:37i9dQZF1EYkqdzj48dyYq" {
+		t.Fatalf("plays = %+v", plays)
+	}
+	if !strings.Contains(out, "DJ") {
+		t.Errorf("reply = %q", out)
+	}
+}
+
 func TestPlaylistPrefersYourOwn(t *testing.T) {
 	f, c := setup(t)
 	f.on("GET /v1/me/playlists", jsonReply(200, map[string]any{"items": []map[string]any{

@@ -45,6 +45,7 @@ Play something
   spot album <name>
   spot playlist <name>          Your own playlists first, then public ones
   spot liked                    Your Liked Songs
+  spot dj                       Spotify's DJ
   spot podcast <name>
   spot episode <name>
   spot audiobook <name>

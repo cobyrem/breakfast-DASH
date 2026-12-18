@@ -1,6 +1,6 @@
 ---
 name: spotify-car-remote
-description: Control the user's Spotify (playing on their iPhone, often in the car) by voice or chat. Play, pause, skip, previous, shuffle, repeat, volume, play songs/artists/albums/playlists/liked songs/podcasts/audiobooks, queue, search, like songs, edit playlists, switch devices. Use whenever the user asks for music, a podcast or playback control.
+description: Control the user's Spotify (playing on their iPhone, often in the car) by voice or chat. Play, pause, skip, previous, shuffle, repeat, volume, play songs/artists/albums/playlists/liked songs/DJ/podcasts/audiobooks, queue, search, like songs, edit playlists, switch devices. Use whenever the user asks for music, a podcast or playback control.
 ---
 
 # Spotify car remote
@@ -58,6 +58,7 @@ tool's text. Don't ask follow-up questions for simple requests; make the likelie
 | play the album Rumours | `spotify_play` what `album` |
 | play my road trip playlist | `spotify_play` what `playlist`, query `road trip` |
 | play my liked songs | `spotify_play` what `liked_songs` |
+| play my DJ / DJ | `spotify_play` what `dj` |
 | play the Huberman podcast / the latest episode of X / the audiobook X | `spotify_play` what `podcast` / `episode` / `audiobook` |
 | queue up Levitating | `spotify_add_to_queue` song `levitating` |
 | like this song / unlike it | `spotify_library` action `like` / `unlike` |
