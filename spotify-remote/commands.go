@@ -50,11 +50,15 @@ func (c *Client) run(ctx context.Context, args []string, out io.Writer) error {
 		}
 		return c.playAny(ctx, text, out)
 
-	case "say":
+	case "say": // say [--quiet] <request>
+		quiet := len(rest) > 0 && rest[0] == "--quiet"
+		if quiet {
+			text = strings.TrimSpace(strings.Join(rest[1:], " "))
+		}
 		if err := need("request"); err != nil {
 			return err
 		}
-		return c.cmdSay(ctx, text, out)
+		return c.cmdSay(ctx, text, quiet, out)
 
 	case "some": // "play some X": the artist if X names one, else a playlist (lofi, chill, 90s rock)
 		if err := need("artist or genre"); err != nil {

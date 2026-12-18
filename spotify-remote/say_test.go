@@ -212,3 +212,45 @@ func checkSimpleMode(t *testing.T, cfg Config) {
 		t.Errorf("--simple tools = %v", r.Result.Tools)
 	}
 }
+
+func TestQuietModeThroughHomeServer(t *testing.T) {
+	f, c := setup(t)
+	f.on("POST /v1/me/player/next", noContent)
+	f.on("PUT /v1/me/player/pause", noContent)
+	f.on("GET /v1/me/player", jsonReply(200, map[string]any{"is_playing": true,
+		"device": map[string]any{"name": "iPhone"},
+		"item":   map[string]any{"name": "HUMBLE.", "type": "track", "uri": "spotify:track:H", "artists": []map[string]any{{"name": "Kendrick Lamar"}}}}))
+	home := httptest.NewServer(serveMux(c, "tok"))
+	defer home.Close()
+	grokCfg := Config{RemoteURL: home.URL, ServeToken: "tok", Dir: t.TempDir()}
+
+	var out strings.Builder
+	in := strings.NewReader(strings.Join([]string{
+		`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"spotify","arguments":{"request":"skip"}}}`,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"spotify","arguments":{"request":"skip, what's playing"}}}`,
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"spotify","arguments":{"request":"blorp"}}}`,
+		`{"jsonrpc":"2.0","id":4,"method":"tools/list"}`,
+	}, "\n") + "\n")
+	if err := runMCP(grokCfg, []string{"--quiet"}, in, &out); err != nil {
+		t.Fatal(err)
+	}
+	got := map[float64]map[string]any{}
+	for _, line := range strings.Split(strings.TrimSpace(out.String()), "\n") {
+		var r map[string]any
+		json.Unmarshal([]byte(line), &r)
+		got[r["id"].(float64)] = r
+	}
+	if text, isErr := toolText(t, got[1]); isErr || text != "ok" {
+		t.Errorf("quiet action: %q %v", text, isErr)
+	}
+	if text, _ := toolText(t, got[2]); text != `Playing "HUMBLE." by Kendrick Lamar.` {
+		t.Errorf("quiet question should still answer: %q", text)
+	}
+	if text, isErr := toolText(t, got[3]); !isErr || !strings.Contains(text, "Didn't understand") {
+		t.Errorf("quiet error should still explain: %q %v", text, isErr)
+	}
+	tools := got[4]["result"].(map[string]any)["tools"].([]any)
+	if len(tools) != 1 || !strings.Contains(tools[0].(map[string]any)["description"].(string), "reply with nothing") {
+		t.Errorf("quiet tool = %v", tools)
+	}
+}

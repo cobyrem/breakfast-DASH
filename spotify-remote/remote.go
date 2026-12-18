@@ -23,7 +23,11 @@ func runRemote(ctx context.Context, cfg Config, args []string) (string, error) {
 	}
 	path, body := "/run", map[string]any{"args": args}
 	if strings.EqualFold(args[0], "say") {
-		path, body = "/say", map[string]any{"text": strings.Join(args[1:], " ")}
+		rest, quiet := args[1:], false
+		if len(rest) > 0 && rest[0] == "--quiet" {
+			rest, quiet = rest[1:], true
+		}
+		path, body = "/say", map[string]any{"text": strings.Join(rest, " "), "quiet": quiet}
 	}
 	b, _ := json.Marshal(body)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(cfg.RemoteURL, "/")+path, bytes.NewReader(b))

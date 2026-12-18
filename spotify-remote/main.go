@@ -22,10 +22,12 @@ Setup
   spot login finish <ADDRESS>   ...then finish with the address the browser ended on
   spot mcp [--simple]           Run as an MCP tool server (Grok Bot, Claude, ...)
                                 --simple: one "spotify" tool that takes plain English
+  spot mcp --quiet              Like --simple, but actions just return "ok"
   spot serve [ADDR]             HTTP server for your home machine (default 127.0.0.1:8787)
 
 Plain English (no AI needed)
   spot say <request>            e.g. spot say "play some kendrick, skip, add this to gym"
+  spot say --quiet <request>    Reply "ok" for actions; answer only questions and errors
   spot say --dry-run <request>  Show how it was understood without doing it
 
 Playback

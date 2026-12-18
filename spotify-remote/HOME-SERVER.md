@@ -97,6 +97,13 @@ for music requests, add the one-liner in [`SKILL-LITE.md`](SKILL-LITE.md).
 
 After that, every music request is a single `spotify` tool call carrying your words.
 
+**Quiet option:** use args `mcp --quiet` instead of `mcp --simple`. Actions
+(play, skip, like...) then return just `ok` and Grok is told to reply with
+nothing. Questions ("what's playing?") and errors still get answered. Grok's
+model still runs a second time after the tool call; that part can't be
+skipped. So this mostly saves the reply text and keeps your chat history
+shorter: a small saving.
+
 ## C. Grok-side settings (these now matter more than anything in spot)
 
 Our part is about 80 tokens per message: one short tool, no instructions, no

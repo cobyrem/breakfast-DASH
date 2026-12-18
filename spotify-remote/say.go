@@ -249,7 +249,9 @@ func parseStep(s string) ([][]string, error) {
 }
 
 // cmdSay runs a plain-English request, step by step.
-func (c *Client) cmdSay(ctx context.Context, text string, out io.Writer) error {
+// With quiet set, actions reply only "ok"; questions (what's playing, what's
+// next, ...) and errors still get answers.
+func (c *Client) cmdSay(ctx context.Context, text string, quiet bool, out io.Writer) error {
 	steps, err := parseRequest(text)
 	if err != nil {
 		return err
@@ -269,7 +271,9 @@ func (c *Client) cmdSay(ctx context.Context, text string, out io.Writer) error {
 		}
 		var buf strings.Builder
 		err := c.run(ctx, args, &buf)
-		replies = append(replies, brief(buf.String()))
+		if !quiet || answers[args[0]] {
+			replies = append(replies, brief(buf.String()))
+		}
 		if err != nil {
 			fmt.Fprintln(out, strings.Join(nonEmpty(replies), " "))
 			return err
@@ -279,8 +283,18 @@ func (c *Client) cmdSay(ctx context.Context, text string, out io.Writer) error {
 			changed = true
 		}
 	}
-	fmt.Fprintln(out, strings.Join(nonEmpty(replies), " "))
+	reply := strings.Join(nonEmpty(replies), " ")
+	if reply == "" {
+		reply = "ok"
+	}
+	fmt.Fprintln(out, reply)
 	return nil
+}
+
+// Commands whose output is the point (they answer a question).
+var answers = map[string]bool{
+	"status": true, "queue": true, "recent": true, "devices": true, "playlists": true,
+	"top": true, "following": true, "albums": true, "shows": true, "search": true,
 }
 
 // Short replies: the bot reads them back, and they stay in its chat history,

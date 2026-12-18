@@ -21,8 +21,11 @@ func runMCP(cfg Config, args []string, in io.Reader, out io.Writer) error {
 	log.SetOutput(io.Discard) // stdout carries protocol messages only
 	m := &mcpServer{cfg: cfg}
 	for _, a := range args {
-		if a == "--simple" {
+		switch a {
+		case "--simple":
 			m.simple = true
+		case "--quiet": // implies --simple
+			m.simple, m.quiet = true, true
 		}
 	}
 	enc := json.NewEncoder(out)
@@ -48,6 +51,7 @@ func runMCP(cfg Config, args []string, in io.Reader, out io.Writer) error {
 type mcpServer struct {
 	cfg    Config
 	simple bool    // expose one plain-English "spotify" tool (fewest tokens for the bot)
+	quiet  bool    // actions return "ok" and the bot is told not to reply
 	client *Client // created on first use, after login
 }
 
@@ -114,7 +118,9 @@ func (m *mcpServer) handle(line []byte) *rpcResponse {
 	case "ping":
 		resp.Result = map[string]any{}
 	case "tools/list":
-		if m.simple {
+		if m.quiet {
+			resp.Result = map[string]any{"tools": []map[string]any{quietSayTool}}
+		} else if m.simple {
 			resp.Result = map[string]any{"tools": []map[string]any{sayTool}}
 		} else {
 			resp.Result = map[string]any{"tools": append(append([]map[string]any{}, mcpTools...), sayTool)}
@@ -149,6 +155,12 @@ var sayTool = map[string]any{
 	"name":        "spotify",
 	"description": "Control the user's Spotify. Pass their words unchanged; reply with the result only.",
 	"inputSchema": schema(map[string]any{"request": str("User's words")}, "request"),
+}
+
+var quietSayTool = map[string]any{
+	"name":        "spotify",
+	"description": "Control the user's Spotify. Pass their words unchanged. If it returns ok, reply with nothing (or just ok); otherwise reply with the result only.",
+	"inputSchema": sayTool["inputSchema"],
 }
 
 // In simple mode the tool description says it all; extra instructions would
@@ -408,6 +420,9 @@ func (m *mcpServer) callTool(ctx context.Context, name string, a map[string]any)
 			return "", errors.New("spotify needs the user's request")
 		}
 		args = []string{"say", req}
+		if m.quiet {
+			args = []string{"say", "--quiet", req}
+		}
 	} else {
 		var err error
 		if args, err = toolArgs(name, a); err != nil {

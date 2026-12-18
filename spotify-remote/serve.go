@@ -58,7 +58,13 @@ func serveMux(c *Client, secret string) http.Handler {
 	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintln(w, "ok")
 	})
-	handle := func(path string, toArgs func(text string, args []string, command string) []string) {
+	type request struct {
+		Text    string   `json:"text"`
+		Quiet   bool     `json:"quiet"`
+		Args    []string `json:"args"`
+		Command string   `json:"command"`
+	}
+	handle := func(path string, toArgs func(b request) []string) {
 		mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
 			reply := func(status int, ok bool, text string) {
 				w.Header().Set("Content-Type", "application/json")
@@ -74,20 +80,16 @@ func serveMux(c *Client, secret string) http.Handler {
 				reply(http.StatusMethodNotAllowed, false, "use POST with a JSON body")
 				return
 			}
-			var body struct {
-				Text    string   `json:"text"`
-				Args    []string `json:"args"`
-				Command string   `json:"command"`
-			}
+			var body request
 			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&body); err != nil {
 				reply(http.StatusBadRequest, false, "body must be JSON")
 				return
 			}
-			args := toArgs(body.Text, body.Args, body.Command)
+			args := toArgs(body)
 			if len(args) > 0 && args[0] == "spot" {
 				args = args[1:]
 			}
-			if len(args) == 0 || (args[0] == "say" && strings.TrimSpace(strings.Join(args[1:], "")) == "") {
+			if len(args) == 0 || (args[0] == "say" && strings.TrimSpace(strings.TrimPrefix(strings.Join(args[1:], " "), "--quiet")) == "") {
 				reply(http.StatusBadRequest, false, "nothing to do")
 				return
 			}
@@ -108,12 +110,17 @@ func serveMux(c *Client, secret string) http.Handler {
 			reply(http.StatusOK, true, out.String())
 		})
 	}
-	handle("/say", func(text string, _ []string, _ string) []string { return []string{"say", text} })
-	handle("/run", func(_ string, args []string, command string) []string {
-		if len(args) == 0 && command != "" {
-			return splitArgs(command)
+	handle("/say", func(b request) []string {
+		if b.Quiet {
+			return []string{"say", "--quiet", b.Text}
 		}
-		return args
+		return []string{"say", b.Text}
+	})
+	handle("/run", func(b request) []string {
+		if len(b.Args) == 0 && b.Command != "" {
+			return splitArgs(b.Command)
+		}
+		return b.Args
 	})
 	return mux
 }
