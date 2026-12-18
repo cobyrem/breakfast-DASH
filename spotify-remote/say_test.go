@@ -111,6 +111,15 @@ func TestParseRequestRejects(t *testing.T) {
 	}
 }
 
+func TestBriefReplies(t *testing.T) {
+	in := "Playing \"HUMBLE.\" by Kendrick Lamar on iPhone (0:03 of 2:57). Shuffle off, repeat off.\n" +
+		"Added \"HUMBLE.\" by Kendrick Lamar to \"Gym\".\nAdded \"Levitating\" by Dua Lipa to the queue.\nRepeat off."
+	want := `Playing "HUMBLE." by Kendrick Lamar. Added to "Gym". Queued. Repeat off.`
+	if got := brief(in); got != want {
+		t.Errorf("brief:\n got  %s\n want %s", got, want)
+	}
+}
+
 func TestPlaySomeArtistOrPlaylist(t *testing.T) {
 	f, c := setup(t)
 	f.on("GET /v1/search", func(w http.ResponseWriter, r *http.Request, b map[string]any) {
@@ -172,10 +181,10 @@ func TestRemoteChainThroughHomeServer(t *testing.T) {
 	checkSimpleMode(t, grokCfg)
 
 	text, isErr := toolText(t, replies[2])
-	if isErr || text != "Playing Drake.\nSkipped to the next track." {
+	if isErr || text != "Playing Drake. Skipped." {
 		t.Errorf("say via home: %q %v", text, isErr)
 	}
-	if text, isErr := toolText(t, replies[3]); !isErr || !strings.Contains(text, "didn't catch") {
+	if text, isErr := toolText(t, replies[3]); !isErr || !strings.Contains(text, "Didn't understand") {
 		t.Errorf("unknown request: %q %v", text, isErr)
 	}
 

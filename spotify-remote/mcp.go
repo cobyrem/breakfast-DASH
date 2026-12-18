@@ -107,7 +107,9 @@ func (m *mcpServer) handle(line []byte) *rpcResponse {
 			"protocolVersion": p.ProtocolVersion,
 			"capabilities":    map[string]any{"tools": map[string]any{}},
 			"serverInfo":      map[string]any{"name": "spot", "version": "1.1.0"},
-			"instructions":    m.instructions(),
+		}
+		if text := m.instructions(); text != "" {
+			resp.Result.(map[string]any)["instructions"] = text
 		}
 	case "ping":
 		resp.Result = map[string]any{}
@@ -145,15 +147,15 @@ func (m *mcpServer) handle(line []byte) *rpcResponse {
 // sayTool takes the user's words as-is; spot works out what they mean.
 var sayTool = map[string]any{
 	"name":        "spotify",
-	"description": "Control the user's Spotify (plays on their phone). Pass their request word for word, e.g. \"play some kendrick, skip, add this to gym\". Reply with the result text only.",
-	"inputSchema": schema(map[string]any{"request": str("The user's words, unchanged.")}, "request"),
+	"description": "Control the user's Spotify. Pass their words unchanged; reply with the result only.",
+	"inputSchema": schema(map[string]any{"request": str("User's words")}, "request"),
 }
 
-const simpleInstructions = `For any music or Spotify request, call the spotify tool once with the user's exact words, then reply with its text only.`
-
+// In simple mode the tool description says it all; extra instructions would
+// only add text the bot reads on every message.
 func (m *mcpServer) instructions() string {
 	if m.simple {
-		return simpleInstructions
+		return ""
 	}
 	return mcpInstructions
 }

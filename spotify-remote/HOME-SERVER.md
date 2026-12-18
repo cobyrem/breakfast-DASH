@@ -17,7 +17,7 @@ message you send, so you also get these savings:
 - **Start a new Grok chat for each drive.** Grok re-reads the whole conversation every time.
 - **Remove the old 7-tool `spotify` MCP server**, if you added it. Every tool's
   description is sent with every message.
-- Use the tiny skill in [`SKILL-LITE.md`](SKILL-LITE.md) instead of `SKILL.md`.
+- Don't use `SKILL.md`; with this setup no skill is needed (see section C).
 
 ## A. At home (the machine that stays on)
 
@@ -90,10 +90,32 @@ Send Grok Bot this, with your address and token filled in:
 > 3. Test it: `~/.local/bin/spot say "what's playing"`
 > 4. If there's already an MCP server named spotify, remove it. Add a custom stdio MCP
 >    server named `spotify` with command `<absolute path to ~/.local/bin/spot>` and args `mcp --simple`.
-> 5. Save this as a skill named spotify: "For any music or Spotify request, call the
->    spotify tool once with my exact words. Reply with its text only. No follow-up questions."
+
+Don't add a skill. The tool's own one-line description is enough, and a skill
+is more text for Grok to read on every message. Only if Grok stops using the tool
+for music requests, add the one-liner in [`SKILL-LITE.md`](SKILL-LITE.md).
 
 After that, every music request is a single `spotify` tool call carrying your words.
+
+## C. Grok-side settings (these now matter more than anything in spot)
+
+Our part is about 80 tokens per message: one short tool, no instructions, no
+skill. Everything else Grok reads comes from Grok Bot itself:
+
+1. **A dedicated music bot, kept bare.** Create a separate bot just for the car,
+   with no other skills, connectors or MCP servers, no long custom instructions,
+   and memory off if that's an option. Every one of those is text it reads on
+   every message. (Reports say MCP servers you add apply to all your bots; if
+   so, remove ones you don't need.)
+2. **The cheapest, fastest model, with extended thinking or "reasoning" off**,
+   if Grok Bot lets you choose. A trivial "skip" doesn't need it, and thinking
+   can cost more than everything else combined.
+3. **A new chat for each drive.** Grok re-reads the whole chat on every message,
+   so the 20th request in one chat costs far more than the first.
+4. **Combine steps into one message.** "Play some Kendrick and skip" costs about the
+   same as "skip"; two messages cost twice that.
+5. **Turn off any spoken or long-form "summary" style replies.** The tool already
+   returns a short sentence like "Playing Kendrick Lamar. Skipped."
 
 ## What it understands
 

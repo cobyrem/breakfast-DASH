@@ -245,7 +245,7 @@ func parseStep(s string) ([][]string, error) {
 	if i := strings.Index(s, ","); i > 0 {
 		return parseStep(clean(s[:i]))
 	}
-	return nil, fmt.Errorf("I didn't catch %q. Try things like \"play some kendrick\", \"skip\", \"add this to gym\" or \"what's playing\"", s)
+	return nil, fmt.Errorf("Didn't understand %q.", s)
 }
 
 // cmdSay runs a plain-English request, step by step.
@@ -255,6 +255,7 @@ func (c *Client) cmdSay(ctx context.Context, text string, out io.Writer) error {
 		return err
 	}
 	changed := false // did an earlier step change the song?
+	var replies []string
 	for _, args := range steps {
 		if args[0] == "status" || args[0] == "queue" || args[0] == "like" || args[0] == "unlike" || args[0] == "addto" || args[0] == "removefrom" {
 			if changed { // give Spotify a moment to catch up with the change
@@ -266,7 +267,11 @@ func (c *Client) cmdSay(ctx context.Context, text string, out io.Writer) error {
 				changed = false
 			}
 		}
-		if err := c.run(ctx, args, out); err != nil {
+		var buf strings.Builder
+		err := c.run(ctx, args, &buf)
+		replies = append(replies, brief(buf.String()))
+		if err != nil {
+			fmt.Fprintln(out, strings.Join(nonEmpty(replies), " "))
 			return err
 		}
 		switch args[0] {
@@ -274,7 +279,48 @@ func (c *Client) cmdSay(ctx context.Context, text string, out io.Writer) error {
 			changed = true
 		}
 	}
+	fmt.Fprintln(out, strings.Join(nonEmpty(replies), " "))
 	return nil
+}
+
+// Short replies: the bot reads them back, and they stay in its chat history,
+// which it re-reads on every later message.
+var briefRules = []struct {
+	re   *regexp.Regexp
+	with string
+}{
+	{regexp.MustCompile(`^Skipped to the next track\.$`), "Skipped."},
+	{regexp.MustCompile(`^Went back to the previous track\.$`), "Back."},
+	{regexp.MustCompile(`^(Playing|Paused) (.+) on .+ \(\d+:\d\d of \d+:\d\d\)\. Shuffle .+$`), "$1 $2."},
+	{regexp.MustCompile(`^Added .+ to the queue\.$`), "Queued."},
+	{regexp.MustCompile(`^Added .+ to your Liked Songs\.$`), "Liked."},
+	{regexp.MustCompile(`^Removed .+ from your Liked Songs\.$`), "Unliked."},
+	{regexp.MustCompile(`^Added .+ to (".+")\.$`), "Added to $1."},
+	{regexp.MustCompile(`^Removed .+ from (".+")\.$`), "Removed from $1."},
+}
+
+func brief(text string) string {
+	var lines []string
+	for _, line := range strings.Split(strings.TrimSpace(text), "\n") {
+		for _, br := range briefRules {
+			if br.re.MatchString(line) {
+				line = br.re.ReplaceAllString(line, br.with)
+				break
+			}
+		}
+		lines = append(lines, line)
+	}
+	return strings.Join(lines, " ")
+}
+
+func nonEmpty(xs []string) []string {
+	var out []string
+	for _, x := range xs {
+		if strings.TrimSpace(x) != "" {
+			out = append(out, x)
+		}
+	}
+	return out
 }
 
 func titleCase(s string) string {
