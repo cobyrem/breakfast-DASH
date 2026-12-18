@@ -153,13 +153,13 @@ func (m *mcpServer) handle(line []byte) *rpcResponse {
 // sayTool takes the user's words as-is; spot works out what they mean.
 var sayTool = map[string]any{
 	"name":        "spotify",
-	"description": "Control the user's Spotify. Pass their words unchanged; reply with the result only.",
+	"description": "Control the user's Spotify, DJ included. Pass their words unchanged, even if you doubt it can be done; reply with the result only.",
 	"inputSchema": schema(map[string]any{"request": str("User's words")}, "request"),
 }
 
 var quietSayTool = map[string]any{
 	"name":        "spotify",
-	"description": "Control the user's Spotify. Pass their words unchanged. If it returns ok, reply with nothing (or just ok); otherwise reply with the result only.",
+	"description": "Control the user's Spotify, DJ included. Pass their words unchanged, even if you doubt it can be done. If it returns ok, reply with nothing (or just ok); otherwise reply with the result only.",
 	"inputSchema": sayTool["inputSchema"],
 }
 
@@ -176,7 +176,8 @@ const mcpInstructions = `Controls the user's Spotify, which plays on their iPhon
 Keep spoken replies to one short sentence (read back the tool's text). Don't ask
 follow-up questions for simple playback requests; pick the likeliest tool call.
 If a tool says no device is online, tell the user to open Spotify on their phone.
-DJ, "radio" and "songs like this" are not available through Spotify's API.`
+Spotify's DJ works (spotify_play what=dj). "Radio" and "songs like this" are not
+available through Spotify's API.`
 
 func enum(desc string, values ...string) map[string]any {
 	return map[string]any{"type": "string", "description": desc, "enum": values}

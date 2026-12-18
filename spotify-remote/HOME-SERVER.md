@@ -108,6 +108,16 @@ for music requests, add the one-liner in [`SKILL-LITE.md`](SKILL-LITE.md).
 
 After that, every music request is a single `spotify` tool call carrying your words.
 
+**Updating.** New phrases (like "play my dj") only need the home server updated:
+`git pull`, then `install.sh`, then restart `spot serve`. Grok's copy only needs updating when the
+tool's description changes. To update it, send Grok Bot:
+
+> Update my Spotify remote: run `cd ~/breakfast-DASH && git pull && spotify-remote/install.sh`,
+> then restart the `spotify` MCP server so it reloads the tool.
+
+If Grok answers a request itself ("DJ isn't available") instead of calling the
+tool, tell it that the `spotify` tool handles it, and to always pass music requests through.
+
 **Quiet option:** use args `mcp --quiet` instead of `mcp --simple`. Actions
 (play, skip, like...) then return just `ok` and Grok is told to reply with
 nothing. Questions ("what's playing?") and errors still get answered. Grok's
