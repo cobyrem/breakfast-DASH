@@ -12,6 +12,7 @@ if [ -z "$GO" ]; then
   case "$(uname -m)" in
     x86_64|amd64) arch=amd64 ;;
     aarch64|arm64) arch=arm64 ;;
+    armv6l|armv7l) arch=armv6l ;;   # older/32-bit Raspberry Pi OS (Go's armv6l build runs on both)
     *) echo "Unsupported CPU: $(uname -m)" >&2; exit 1 ;;
   esac
   os="$(uname -s | tr '[:upper:]' '[:lower:]')"
