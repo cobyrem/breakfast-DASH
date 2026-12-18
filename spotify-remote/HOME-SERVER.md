@@ -72,6 +72,17 @@ an old laptop).
      -d '{"text":"what'\''s playing"}'
    ```
 
+7. **Optional: Discover Weekly and other Spotify-made playlists.** Search can't
+   find them and their IDs differ for every account, so give each one a name in
+   the config file `spot login` printed (on Linux `~/.config/spot/config`), using
+   the link from the Spotify app (open the playlist, tap ⋯, Share, Copy link):
+   ```
+   PLAYLIST_DISCOVER_WEEKLY=https://open.spotify.com/playlist/...
+   PLAYLIST_RELEASE_RADAR=https://open.spotify.com/playlist/...
+   ```
+   Then restart the server (`sudo systemctl restart spot`). "Play discover weekly"
+   now plays yours. Spotify's DJ needs no setup.
+
 Funnel makes the address reachable from the internet, which is what lets Grok's
 cloud computer reach it with nothing extra installed. The token is what
 protects it. If you'd rather keep the server off the internet entirely, Grok's
@@ -136,7 +147,7 @@ sentence. To see how a request will be understood without playing anything:
 | What's on | what's playing, what song is this, who sings this, what's next, what did I just listen to |
 | Modes | shuffle on/off, repeat this song, repeat the playlist, turn repeat off |
 | Volume | turn it up, quieter, volume 40 |
-| Play | play kendrick lamar, play some drake, play some lofi, play something chill, play humble by kendrick lamar, play the song hey jude, play my road trip playlist, play the album rumours, play the new sza album, play my liked songs, play my dj, play the huberman lab podcast, play the latest episode of the daily, play the audiobook project hail mary, shuffle my gym playlist, play my liked songs on shuffle, a Spotify link |
+| Play | play kendrick lamar, play some drake, play some lofi, play something chill, play humble by kendrick lamar, play the song hey jude, play my road trip playlist, play the album rumours, play the new sza album, play my liked songs, play my dj, play discover weekly (after step 7), play the huberman lab podcast, play the latest episode of the daily, play the audiobook project hail mary, shuffle my gym playlist, play my liked songs on shuffle, a Spotify link |
 | Queue | queue up levitating, add levitating to the queue, play blinding lights next |
 | Library | like this, save this, unlike it, add this to gym, add levitating to my gym playlist, remove this from gym, make a playlist called summer drives, list my playlists |
 | Devices | move it to the kitchen speaker, what devices are there |

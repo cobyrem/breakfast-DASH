@@ -59,6 +59,7 @@ tool's text. Don't ask follow-up questions for simple requests; make the likelie
 | play my road trip playlist | `spotify_play` what `playlist`, query `road trip` |
 | play my liked songs | `spotify_play` what `liked_songs` |
 | play my DJ / DJ | `spotify_play` what `dj` |
+| play Discover Weekly / Release Radar | `spotify_play` what `playlist`, query `discover weekly` (works once set up, see below) |
 | play the Huberman podcast / the latest episode of X / the audiobook X | `spotify_play` what `podcast` / `episode` / `audiobook` |
 | queue up Levitating | `spotify_add_to_queue` song `levitating` |
 | like this song / unlike it | `spotify_library` action `like` / `unlike` |
@@ -75,7 +76,14 @@ obviously an artist name on its own ("play Taylor Swift" means the artist).
   open Spotify on the phone, then retry once.
 - **Volume** usually can't be changed remotely on an iPhone; tell them to use the
   phone or car buttons.
-- **Not available** through Spotify's API: DJ, "radio" or "songs like this",
+- **Discover Weekly, Release Radar, Daily Mix** can't be found by search, and
+  their IDs differ for every account. If one isn't found, ask the user for its
+  link (in the Spotify app: open the playlist, tap ⋯, then Share, then Copy link)
+  and add a line to `~/.config/spot/config`, e.g.
+  `PLAYLIST_DISCOVER_WEEKLY=https://open.spotify.com/playlist/...`.
+  Don't print or change the file's other lines.
+- **DJ** starts on the iPhone (it may not on a computer).
+- **Not available** through Spotify's API: "radio" or "songs like this",
   recommendations, lyrics.
 - Needs **Spotify Premium**.
 - The login is saved in `~/.config/spot/token.json` on this computer. Don't

@@ -109,7 +109,9 @@ PLAYLIST_DISCOVER_WEEKLY=https://open.spotify.com/playlist/...
 PLAYLIST_RELEASE_RADAR=https://open.spotify.com/playlist/...
 ```
 
-Then "play discover weekly" or "play my release radar playlist" plays them.
+Then "play discover weekly" or "play my release radar playlist" plays them. The
+name is the part after `PLAYLIST_`, with underscores read as spaces. If
+`spot serve` is running, restart it so it picks up the new line.
 Spotify's DJ needs no setup: "play my dj" or `spot dj`.
 
 ## 4. Hook it up to Grok Bot
@@ -186,7 +188,8 @@ so the service finds the token.
 | "play the album Rumours" | `spot album rumours` |
 | "play my road trip playlist" | `spot playlist road trip` (your playlists first, then public ones) |
 | "play my liked songs" | `spot liked` |
-| "play my DJ" / "DJ" | `spot dj` (Spotify's AI DJ) |
+| "play my DJ" / "DJ" | `spot dj` (Spotify's AI DJ; iPhone only, see below) |
+| "play Discover Weekly" | `spot play discover weekly` (needs a `PLAYLIST_DISCOVER_WEEKLY` line, see step 3) |
 | "play the Huberman podcast" | `spot podcast huberman lab` |
 | "play the latest Rogan episode" | `spot episode joe rogan` |
 | "play Project Hail Mary" | `spot audiobook project hail mary` |
@@ -220,10 +223,17 @@ Any command also accepts a Spotify link or URI, e.g.
 
 ## Not possible with Spotify's API (as of Dec 2026)
 
-- **DJ**: no public endpoint (left out, as you asked).
+- **DJ**: there's no official endpoint. DJ's playlist ID is the same for every
+  account (`spotify:playlist:37i9dQZF1EYkqdzj48dyYq`), though, and playing it
+  starts DJ on the iPhone, which is what `spot dj` does (tested Dec 2026). It did
+  nothing on the Mac desktop app. Spotify doesn't document the ID, so it could
+  stop working; if "play my dj" breaks, check that first.
 - Recommendations, song "radio", related artists: removed for new apps in Nov 2024.
-- Reading Spotify-made playlists' contents (Discover Weekly, Daily Mix):
-  blocked for new apps, though you can still *play* them by link.
+- Spotify-made playlists (Discover Weekly, Release Radar, Daily Mix): search
+  can't find them, they aren't in your playlist list, and their contents can't be
+  read. You can still *play* them by link: their IDs differ for every account, so
+  add each one to the config file as a `PLAYLIST_<NAME>` line (see step 3).
+  Discover Weekly and Release Radar keep the same link; a Daily Mix link may change.
 - Lyrics, downloading audio, waking a phone that's asleep.
 
 Search returns at most 10 results per request for personal (development) apps.
