@@ -18,7 +18,10 @@ const usage = `spot: control Spotify on your phone.
 
 Setup
   spot login [CLIENT_ID]        Log in once (saves a refresh token)
-  spot serve [ADDR]             Keep running for the fastest replies (default 127.0.0.1:8787)
+  spot login start [CLIENT_ID]  Two-step login for bots: print the link...
+  spot login finish <ADDRESS>   ...then finish with the address the browser ended on
+  spot mcp                      Run as an MCP tool server (Grok Bot, Claude, ...)
+  spot serve [ADDR]             HTTP mode for other bots (default 127.0.0.1:8787)
 
 Playback
   spot status                   What's playing, on which device
@@ -92,6 +95,8 @@ func main() {
 		err = runLogin(cfg, args[1:], os.Stdin, os.Stdout)
 	case "serve":
 		err = runServe(cfg, args[1:])
+	case "mcp":
+		err = runMCP(cfg, os.Stdin, os.Stdout)
 	default:
 		var c *Client
 		if c, err = newClient(cfg); err == nil {

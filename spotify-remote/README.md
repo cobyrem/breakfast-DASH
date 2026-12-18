@@ -1,10 +1,10 @@
 # spot: voice-controlled Spotify for the car
 
-`spot` is a small Go program that runs on the VM next to Grokbot. It controls
-the Spotify app on your iPhone through the official Spotify Web API:
+`spot` is a small Go program that runs on Grok Bot's cloud computer (xAI/SpaceX).
+It controls the Spotify app on your iPhone through the official Spotify Web API:
 
 ```
-You (voice) -> Grokbot on your phone -> Grokbot on the VM -> spot -> Spotify's servers -> Spotify app on your iPhone -> car speakers
+You -> Grok Bot -> spot (MCP tools on Grok Bot's computer) -> Spotify's servers -> Spotify app on your iPhone -> car speakers
 ```
 
 Nothing extra is installed on the phone. Spotify only has to be open on it
@@ -15,8 +15,19 @@ audio itself.
 
 - **Spotify Premium.** Playback control needs it, and since 2026 the account
   that owns the developer app needs it too.
-- A Linux/macOS/Windows machine to run `spot` (your Grokbot VM).
+- A computer to run `spot`: Grok Bot's cloud computer, or any Linux/macOS/Windows machine.
 - Go 1.22+ to build it, or build it elsewhere and copy the single binary over.
+
+## Fastest route: let Grok Bot set itself up
+
+Send Grok Bot this message:
+
+> Read https://github.com/cobyrem/breakfast-DASH/blob/claude/modest-gauss-d9eaw7/spotify-remote/SKILL.md,
+> do its one-time setup, and save it as a skill.
+
+It installs `spot`, adds it as a custom MCP server, and walks you through the
+Spotify login in chat. All you do is step 1 (create the Spotify app) and
+tap **Agree** on your phone. The manual steps follow if you'd rather do it yourself.
 
 ## 1. Create the Spotify app (once, about 3 minutes)
 
@@ -85,14 +96,27 @@ when nothing is playing. Add this line to the config file that `spot login` prin
 SPOTIFY_DEVICE=iPhone
 ```
 
-## 4. Hook it up to Grokbot
+## 4. Hook it up to Grok Bot
 
-Pick whichever matches how Grokbot runs tools:
+**A. As an MCP server (recommended).** Grok Bot supports custom stdio MCP servers.
+Ask it to add one named `spotify` with command `/home/<user>/.local/bin/spot`
+(the absolute path) and args `mcp`. Grok then gets seven native tools:
+`spotify_control`, `spotify_play`, `spotify_add_to_queue`, `spotify_search`,
+`spotify_library`, `spotify_transfer`, `spotify_login`. Save
+[`SKILL.md`](SKILL.md) as a skill so it knows how to use them for car requests.
 
-**A. Grokbot can run shell commands.** Give it the instructions in
-[`GROKBOT.md`](GROKBOT.md). It runs `spot ...` and reads the one-line reply back to you.
+You can also log in from chat instead of the terminal: Grok calls
+`spotify_login` (start), sends you the link, and you send back the address the
+browser ended on. The same two steps work in a shell:
+`spot login start CLIENT_ID`, then `spot login finish '<address>'`.
 
-**B. Grokbot calls HTTP tools / webhooks (fastest).** Run `spot serve`, which
+The same `spot mcp` command also works with Claude Desktop, Claude Code, or
+any other MCP client.
+
+**B. Shell commands.** If a bot can only run commands, have it run `spot ...`
+(see "All commands" below) and read back the one-line reply.
+
+**C. HTTP.** For bots that call web addresses instead: Run `spot serve`, which
 stays running and keeps a warm connection to Spotify:
 
 ```bash
@@ -102,7 +126,7 @@ curl -s -X POST localhost:8787/run -d '{"args":["playlist","road trip"]}'
 curl -s -X POST localhost:8787/run -d '{"command":"song \"hey jude\""}'
 ```
 
-Keep it on `127.0.0.1` when Grokbot is on the same VM. If Grokbot is somewhere
+Keep it on `127.0.0.1` when the bot is on the same machine. If it is somewhere
 else, set a secret first (`SPOT_SERVE_TOKEN=...` in the config), listen with
 `spot serve 0.0.0.0:8787`, put HTTPS in front, and send
 `Authorization: Bearer <secret>`. `spot` refuses to listen beyond localhost
@@ -190,8 +214,8 @@ current form first and falls back to the older one.
 ## Speed
 
 Each command takes about 2 ms to start; the rest is one or two trips to
-Spotify (usually 100–300 ms). `spot serve` saves the TLS handshake on every
-command. The voice assistant's own thinking time will dominate either way.
+Spotify (usually 100–300 ms). `spot mcp` and `spot serve` stay running and
+reuse one connection to Spotify, which saves the connection setup on every command. The voice assistant's own thinking time will dominate either way.
 
 ## Files
 
