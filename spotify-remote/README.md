@@ -1,0 +1,209 @@
+# spot: voice-controlled Spotify for the car
+
+`spot` is a small Go program that runs on the VM next to Grokbot. It controls
+the Spotify app on your iPhone through the official Spotify Web API:
+
+```
+You (voice) -> Grokbot on your phone -> Grokbot on the VM -> spot -> Spotify's servers -> Spotify app on your iPhone -> car speakers
+```
+
+Nothing extra is installed on the phone. Spotify only has to be open on it
+(CarPlay or Bluetooth is fine). `spot` is a remote control: it never plays
+audio itself.
+
+## What you need
+
+- **Spotify Premium.** Playback control needs it, and since 2026 the account
+  that owns the developer app needs it too.
+- A Linux/macOS/Windows machine to run `spot` (your Grokbot VM).
+- Go 1.22+ to build it, or build it elsewhere and copy the single binary over.
+
+## 1. Create the Spotify app (once, about 3 minutes)
+
+1. Go to <https://developer.spotify.com/dashboard> and log in with your Premium account.
+2. Click **Create app**.
+   - Name/description: anything, e.g. "Car remote".
+   - **Redirect URI:** `http://127.0.0.1:8888/callback` (type it exactly; Spotify
+     no longer accepts `localhost`, it has to be `127.0.0.1`).
+   - **Which API/SDKs:** tick **Web API**.
+3. Save, open the app's **Settings** and copy the **Client ID**.
+   You do **not** need the Client Secret: `spot` uses the PKCE login, which is
+   designed for apps that can't keep a secret.
+4. The app owner is allowed automatically. To let someone else use it, add their
+   Spotify email under **User Management** (up to 5 people).
+
+### About "bearer tokens" and "personal access tokens"
+
+Spotify has no personal access token. The login gives you two things, which
+`spot` stores in `token.json` (readable only by you):
+
+| | What it is | Lifetime |
+|---|---|---|
+| **Access token** | The "bearer token", sent as `Authorization: Bearer ...` on every request | 1 hour |
+| **Refresh token** | Used to get a new access token without logging in again | Long-lived (Spotify may swap it for a new one on refresh; `spot` saves it) |
+
+`spot` refreshes the access token automatically. You log in once.
+
+## 2. Build and log in
+
+```bash
+cd spotify-remote
+go build -trimpath -ldflags="-s -w" -o spot .
+sudo mv spot /usr/local/bin/        # or anywhere on PATH
+
+spot login YOUR_CLIENT_ID
+```
+
+`spot login` prints a link. Open it in **any** browser (your phone works) and tap
+**Agree**. The browser then goes to `http://127.0.0.1:8888/callback?code=...`:
+
+- On the same machine as `spot`, the login just completes.
+- On your phone or another computer the page **won't load. That's expected.**
+  Copy the whole address from the address bar, paste it into the terminal, and press Enter.
+
+To build on your laptop for a Linux VM instead:
+`GOOS=linux GOARCH=amd64 go build -o spot .` (use `GOARCH=arm64` for ARM VMs).
+
+## 3. Try it
+
+Open Spotify on your iPhone, then on the VM run:
+
+```bash
+spot devices                 # your iPhone should be listed
+spot playlist road trip
+spot pause
+spot play
+spot next
+spot song mr brightside
+spot status
+```
+
+Optional: if you have several devices, pin the phone so `spot` always picks it
+when nothing is playing. Add this line to the config file that `spot login` printed:
+
+```
+SPOTIFY_DEVICE=iPhone
+```
+
+## 4. Hook it up to Grokbot
+
+Pick whichever matches how Grokbot runs tools:
+
+**A. Grokbot can run shell commands.** Give it the instructions in
+[`GROKBOT.md`](GROKBOT.md). It runs `spot ...` and reads the one-line reply back to you.
+
+**B. Grokbot calls HTTP tools / webhooks (fastest).** Run `spot serve`, which
+stays running and keeps a warm connection to Spotify:
+
+```bash
+spot serve                   # listens on 127.0.0.1:8787
+curl -s -X POST localhost:8787/run -d '{"args":["playlist","road trip"]}'
+# {"ok":true,"text":"Playing \"Road Trip\" (playlist by you)."}
+curl -s -X POST localhost:8787/run -d '{"command":"song \"hey jude\""}'
+```
+
+Keep it on `127.0.0.1` when Grokbot is on the same VM. If Grokbot is somewhere
+else, set a secret first (`SPOT_SERVE_TOKEN=...` in the config), listen with
+`spot serve 0.0.0.0:8787`, put HTTPS in front, and send
+`Authorization: Bearer <secret>`. `spot` refuses to listen beyond localhost
+without the secret.
+
+To keep it running on a Linux VM, use a systemd service (`/etc/systemd/system/spot.service`):
+
+```ini
+[Unit]
+Description=spot Spotify remote
+After=network-online.target
+
+[Service]
+User=YOUR_VM_USER
+ExecStart=/usr/local/bin/spot serve
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Then run `sudo systemctl enable --now spot`. Run `spot login` as that same user
+so the service finds the token.
+
+## All commands
+
+| Say something like... | Command |
+|---|---|
+| "what's playing?" | `spot status` |
+| "play" / "resume" | `spot play` |
+| "pause" | `spot pause` |
+| "next" / "skip" | `spot next` |
+| "go back" | `spot prev` |
+| "shuffle on/off" | `spot shuffle on` / `spot shuffle off` / `spot shuffle` (flip) |
+| "repeat this song" / "repeat off" | `spot repeat track` / `all` / `off` |
+| "volume 40" / "louder" | `spot volume 40` / `up` / `down` (see iPhone notes) |
+| "play Hey Jude" | `spot song hey jude` (the album keeps playing after it) |
+| "play some Drake" | `spot artist drake` |
+| "play the album Rumours" | `spot album rumours` |
+| "play my road trip playlist" | `spot playlist road trip` (your playlists first, then public ones) |
+| "play my liked songs" | `spot liked` |
+| "play the Huberman podcast" | `spot podcast huberman lab` |
+| "play the latest Rogan episode" | `spot episode joe rogan` |
+| "play Project Hail Mary" | `spot audiobook project hail mary` |
+| "queue up Levitating" | `spot add levitating` |
+| "what's up next?" | `spot queue` |
+| "search for ..." | `spot search --type artist taylor` (track/artist/album/playlist/show/episode/audiobook) |
+| "what did I just listen to?" | `spot recent` |
+| "like this song" / "unlike" | `spot like` / `spot unlike` |
+| "add this to Road Trip" | `spot addto "Road Trip"` (or `spot addto "Road Trip" "song name"`) |
+| "remove this from Road Trip" | `spot removefrom "Road Trip"` |
+| "make a playlist called Summer" | `spot newplaylist Summer` |
+| "list my playlists" | `spot playlists` |
+| "my top songs/artists" | `spot top tracks` / `spot top artists` |
+| "artists I follow / saved albums / my podcasts" | `spot following` / `spot albums` / `spot shows` |
+| "what devices are there?" | `spot devices` |
+| "play on the kitchen speaker" | `spot transfer kitchen` |
+
+Any command also accepts a Spotify link or URI, e.g.
+`spot play https://open.spotify.com/playlist/...`.
+
+## iPhone notes (read these)
+
+- **Spotify has to be running on the phone.** iOS suspends Spotify some time
+  after you pause. Once it's suspended it drops off Spotify's device list and no
+  API can wake it. While music is playing (or recently paused) everything works.
+  If `spot` says *"No Spotify device is online"*, open Spotify for a second and try again.
+- **Volume:** the iPhone usually doesn't let apps change its volume remotely, so
+  `spot volume` will tell you to use the phone or car buttons. It works on
+  speakers and computers.
+- **CarPlay:** works normally. Commands go to the phone, and the car plays it.
+
+## Not possible with Spotify's API (as of Dec 2026)
+
+- **DJ**: no public endpoint (left out, as you asked).
+- Recommendations, song "radio", related artists: removed for new apps in Nov 2024.
+- Reading Spotify-made playlists' contents (Discover Weekly, Daily Mix):
+  blocked for new apps, though you can still *play* them by link.
+- Lyrics, downloading audio, waking a phone that's asleep.
+
+Search returns at most 10 results per request for personal (development) apps.
+Spotify changed some library and playlist endpoints in 2026, so `spot` tries the
+current form first and falls back to the older one.
+
+## Speed
+
+Each command takes about 2 ms to start; the rest is one or two trips to
+Spotify (usually 100–300 ms). `spot serve` saves the TLS handshake on every
+command. The voice assistant's own thinking time will dominate either way.
+
+## Files
+
+`spot login` prints where these live (on Linux: `~/.config/spot/`):
+
+- `config`: `SPOTIFY_CLIENT_ID=...`, optional `SPOTIFY_DEVICE=...`, `SPOT_SERVE_TOKEN=...`
+- `token.json`: your tokens. Treat it like a password. Delete it and run
+  `spot login` again to sign out. To cut off access completely, remove the app at
+  <https://www.spotify.com/account/apps/>.
+
+## Development
+
+```bash
+go test ./...     # runs every command against a fake Spotify server
+```
