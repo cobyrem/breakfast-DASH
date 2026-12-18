@@ -100,6 +100,18 @@ when nothing is playing. Add this line to the config file that `spot login` prin
 SPOTIFY_DEVICE=iPhone
 ```
 
+Optional: Spotify-made playlists (Discover Weekly, Release Radar, Daily Mix) can't
+be found by search, and their IDs differ for every account. Give them names in the
+same config file, one line each, with the link from the app (⋯ → Share → Copy link):
+
+```
+PLAYLIST_DISCOVER_WEEKLY=https://open.spotify.com/playlist/...
+PLAYLIST_RELEASE_RADAR=https://open.spotify.com/playlist/...
+```
+
+Then "play discover weekly" or "play my release radar playlist" plays them.
+Spotify's DJ needs no setup: "play my dj" or `spot dj`.
+
 ## 4. Hook it up to Grok Bot
 
 **A. As an MCP server (recommended).** Grok Bot supports custom stdio MCP servers.
@@ -228,7 +240,7 @@ reuse one connection to Spotify, which saves the connection setup on every comma
 
 `spot login` prints where these live (on Linux: `~/.config/spot/`):
 
-- `config`: `SPOTIFY_CLIENT_ID=...`, optional `SPOTIFY_DEVICE=...`, `SPOT_SERVE_TOKEN=...`
+- `config`: `SPOTIFY_CLIENT_ID=...`, optional `SPOTIFY_DEVICE=...` and `PLAYLIST_<NAME>=<link>` lines, `SPOT_SERVE_TOKEN=...`
 - `token.json`: your tokens. Treat it like a password. Delete it and run
   `spot login` again to sign out. To cut off access completely, remove the app at
   <https://www.spotify.com/account/apps/>.

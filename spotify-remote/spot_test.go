@@ -210,6 +210,47 @@ func TestDJPlaysTheDJPlaylist(t *testing.T) {
 	}
 }
 
+func TestPlaylistShortcutsFromConfig(t *testing.T) {
+	f, c := setup(t)
+	f.on("PUT /v1/me/player/play", noContent)
+	c.cfg.Playlists = map[string]string{"discover weekly": "spotify:playlist:DW1"}
+	for _, args := range [][]string{
+		{"play", "discover weekly"},
+		{"play", "my discover weekly"},
+		{"playlist", "discover weekly"},
+		{"playlist", "Discover Weekly playlist"},
+		{"say", "play my discover weekly playlist"},
+	} {
+		if _, err := run(t, c, args...); err != nil {
+			t.Fatalf("%v: %v", args, err)
+		}
+	}
+	for i, p := range f.find("PUT", "/v1/me/player/play") {
+		if p.Body["context_uri"] != "spotify:playlist:DW1" {
+			t.Errorf("play %d: %v", i, p.Body)
+		}
+	}
+	if n := len(f.find("PUT", "/v1/me/player/play")); n != 5 {
+		t.Errorf("plays = %d, want 5", n)
+	}
+	if len(f.find("GET", "/v1/search"))+len(f.find("GET", "/v1/me/playlists")) != 0 {
+		t.Error("a shortcut shouldn't search")
+	}
+}
+
+func TestConfigReadsPlaylistShortcuts(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("SPOT_CONFIG_DIR", dir)
+	os.WriteFile(filepath.Join(dir, "config"), []byte("PLAYLIST_DISCOVER_WEEKLY=https://open.spotify.com/playlist/DW1?si=abc\nPLAYLIST_BAD=not a link\n"), 0o600)
+	cfg, err := loadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(cfg.Playlists, map[string]string{"discover weekly": "spotify:playlist:DW1"}) {
+		t.Errorf("playlists = %v", cfg.Playlists)
+	}
+}
+
 func TestPlaylistPrefersYourOwn(t *testing.T) {
 	f, c := setup(t)
 	f.on("GET /v1/me/playlists", jsonReply(200, map[string]any{"items": []map[string]any{

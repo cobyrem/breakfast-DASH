@@ -48,6 +48,12 @@ func (c *Client) run(ctx context.Context, args []string, out io.Writer) error {
 			}
 			return say("Playing %s.", uri)
 		}
+		if p := c.shortcut(text); p != nil { // "play discover weekly"
+			if err := c.playURI(ctx, p.URI); err != nil {
+				return err
+			}
+			return say("Playing %s.", p.Describe())
+		}
 		return c.playAny(ctx, text, out)
 
 	case "say": // say [--quiet] <request>
@@ -938,10 +944,33 @@ func matchPlaylist(pls []*Item, name string) *Item {
 	return nil
 }
 
-// findPlaylist looks through your own playlists first, then searches Spotify.
+// shortcutName normalizes a playlist shortcut name: "My Discover-Weekly
+// playlist" and DISCOVER_WEEKLY both become "discover weekly".
+func shortcutName(s string) string {
+	s = strings.ToLower(strings.NewReplacer("_", " ", "-", " ").Replace(s))
+	s = strings.Join(strings.Fields(s), " ")
+	for _, p := range []string{"my ", "the "} {
+		s = strings.TrimPrefix(s, p)
+	}
+	return strings.TrimSuffix(s, " playlist")
+}
+
+// shortcut finds a playlist named in the config (PLAYLIST_<NAME>=<link>).
+func (c *Client) shortcut(name string) *Item {
+	if uri := c.cfg.Playlists[shortcutName(name)]; uri != "" {
+		return &Item{URI: uri, Name: titleCase(shortcutName(name)), Type: "playlist"}
+	}
+	return nil
+}
+
+// findPlaylist looks at your named shortcuts, then your own playlists, then
+// searches Spotify.
 func (c *Client) findPlaylist(ctx context.Context, name string) (*Item, error) {
 	if uri := toURI(name); uri != "" {
 		return &Item{URI: uri, Name: uri}, nil
+	}
+	if p := c.shortcut(name); p != nil {
+		return p, nil
 	}
 	pls, err := c.myPlaylists(ctx)
 	if err != nil {

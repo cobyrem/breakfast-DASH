@@ -78,6 +78,9 @@ overridden with environment variables:
   SPOT_SERVE_TOKEN      access token for "spot serve" (made on first start)
   SPOT_REMOTE_URL       send every command to a home server running "spot serve"
   SPOT_CONFIG_DIR       where config and token are kept
+  PLAYLIST_<NAME>       a playlist link for "play <name>", for Spotify-made
+                        playlists search can't find, e.g.
+                        PLAYLIST_DISCOVER_WEEKLY=https://open.spotify.com/playlist/...
 `
 
 // Config holds settings from the config file, overridden by the environment.
@@ -88,6 +91,9 @@ type Config struct {
 	ServeToken  string
 	RemoteURL   string
 	Dir         string
+	// Playlists are named shortcuts from PLAYLIST_<NAME>=<link> lines, keyed by
+	// lowercased name with spaces: PLAYLIST_DISCOVER_WEEKLY -> "discover weekly".
+	Playlists map[string]string
 }
 
 func main() {
@@ -169,7 +175,14 @@ func loadConfig() (Config, error) {
 		}
 		return def
 	}
+	playlists := map[string]string{}
+	for k, v := range file {
+		if name, ok := strings.CutPrefix(k, "PLAYLIST_"); ok && toURI(v) != "" {
+			playlists[shortcutName(name)] = toURI(v)
+		}
+	}
 	return Config{
+		Playlists:   playlists,
 		ClientID:    get("SPOTIFY_CLIENT_ID", ""),
 		RedirectURI: get("SPOTIFY_REDIRECT_URI", "http://127.0.0.1:8888/callback"),
 		Device:      get("SPOTIFY_DEVICE", ""),
