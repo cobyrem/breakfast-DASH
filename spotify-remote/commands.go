@@ -462,7 +462,7 @@ func (c *Client) search(ctx context.Context, query, typ string, limit int) ([]*I
 	if limit < 1 || limit > 10 { // 10 is the 2026 maximum for personal apps
 		limit = 10
 	}
-	q := url.Values{"q": {query}, "type": {typ}, "limit": {strconv.Itoa(limit)}, "market": {"from_token"}}
+	q := url.Values{"q": {query}, "type": {typ}, "limit": {strconv.Itoa(limit)}}
 	var r map[string]struct {
 		Items []*Item `json:"items"`
 	}
@@ -514,7 +514,7 @@ func (c *Client) playSearch(ctx context.Context, query, typ string, out io.Write
 // playAny plays an artist if the words are exactly an artist's name
 // ("play kendrick lamar"), otherwise the best-matching song. One search call.
 func (c *Client) playAny(ctx context.Context, query string, out io.Writer) error {
-	q := url.Values{"q": {query}, "type": {"artist,track"}, "limit": {"1"}, "market": {"from_token"}}
+	q := url.Values{"q": {query}, "type": {"artist,track"}, "limit": {"1"}}
 	var r struct {
 		Artists struct {
 			Items []*Item `json:"items"`
@@ -588,7 +588,7 @@ func artistMatches(name, query string) bool {
 // playSome handles "play some X": X is an artist ("some drake", "some kendrick")
 // or a mood/genre ("some lofi", "something chill"), played as a playlist.
 func (c *Client) playSome(ctx context.Context, query string, out io.Writer) error {
-	q := url.Values{"q": {query}, "type": {"artist,playlist"}, "limit": {"1"}, "market": {"from_token"}}
+	q := url.Values{"q": {query}, "type": {"artist,playlist"}, "limit": {"1"}}
 	var r struct {
 		Artists struct {
 			Items []*Item `json:"items"`

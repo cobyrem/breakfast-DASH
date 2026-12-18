@@ -174,6 +174,26 @@ func TestSongPlaysTopResultInsideItsAlbum(t *testing.T) {
 	}
 }
 
+// market=from_token needs the user-read-private scope, which spot doesn't ask
+// for: Spotify answers 403 "Insufficient client scope". Without a market,
+// Spotify uses the signed-in user's country anyway.
+func TestSearchesDoNotSendMarketFromToken(t *testing.T) {
+	f, c := setup(t)
+	f.on("GET /v1/search", jsonReply(200, map[string]any{}))
+	for _, args := range [][]string{{"song", "x"}, {"play", "x"}, {"some", "x"}, {"search", "x"}} {
+		run(t, c, args...) // no results is fine; only the query matters here
+	}
+	searches := f.find("GET", "/v1/search")
+	if len(searches) < 4 {
+		t.Fatalf("expected a search per command, got %d", len(searches))
+	}
+	for _, s := range searches {
+		if strings.Contains(s.Query, "market=") {
+			t.Errorf("search sent a market: %s", s.Query)
+		}
+	}
+}
+
 func TestPlaylistPrefersYourOwn(t *testing.T) {
 	f, c := setup(t)
 	f.on("GET /v1/me/playlists", jsonReply(200, map[string]any{"items": []map[string]any{
