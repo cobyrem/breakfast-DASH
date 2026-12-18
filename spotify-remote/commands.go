@@ -48,7 +48,25 @@ func (c *Client) run(ctx context.Context, args []string, out io.Writer) error {
 			}
 			return say("Playing %s.", uri)
 		}
-		return c.playSearch(ctx, text, "track", out)
+		return c.playAny(ctx, text, out)
+
+	case "say":
+		if err := need("request"); err != nil {
+			return err
+		}
+		return c.cmdSay(ctx, text, out)
+
+	case "some": // "play some X": the artist if X names one, else a playlist (lofi, chill, 90s rock)
+		if err := need("artist or genre"); err != nil {
+			return err
+		}
+		return c.playSome(ctx, text, out)
+
+	case "songby": // songby <title> <artist>, used by "say" for "X by Y"
+		if len(rest) != 2 {
+			return errors.New("usage: spot songby <title> <artist>")
+		}
+		return c.playSongBy(ctx, rest[0], rest[1], out)
 
 	case "pause", "stop":
 		if err := c.playerCmd(ctx, http.MethodPut, "/me/player/pause", nil, nil); err != nil {
@@ -479,12 +497,142 @@ func (c *Client) playSearch(ctx context.Context, query, typ string, out io.Write
 	if err != nil {
 		return err
 	}
-	switch {
-	case typ == "track" && it.Album != nil && it.Album.URI != "":
-		// Play inside its album so "next" keeps going.
+	if typ == "track" {
+		return c.playTrack(ctx, it, out)
+	}
+	if err := c.playURI(ctx, it.URI); err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "Playing %s.\n", it.Describe())
+	return nil
+}
+
+// playAny plays an artist if the words are exactly an artist's name
+// ("play kendrick lamar"), otherwise the best-matching song. One search call.
+func (c *Client) playAny(ctx context.Context, query string, out io.Writer) error {
+	q := url.Values{"q": {query}, "type": {"artist,track"}, "limit": {"1"}, "market": {"from_token"}}
+	var r struct {
+		Artists struct {
+			Items []*Item `json:"items"`
+		} `json:"artists"`
+		Tracks struct {
+			Items []*Item `json:"items"`
+		} `json:"tracks"`
+	}
+	if err := c.do(ctx, http.MethodGet, "/search", q, nil, &r); err != nil {
+		return err
+	}
+	var artist, track *Item
+	artist = firstItem(r.Artists.Items)
+	track = firstItem(r.Tracks.Items)
+	strip := func(s string) string { return strings.TrimPrefix(normalize(s), "the ") }
+	if artist != nil && (track == nil || strip(artist.Name) == strip(query)) {
+		if err := c.playURI(ctx, artist.URI); err != nil {
+			return err
+		}
+		fmt.Fprintf(out, "Playing %s.\n", artist.Describe())
+		return nil
+	}
+	if track == nil {
+		return fmt.Errorf("couldn't find anything matching %q", query)
+	}
+	return c.playTrack(ctx, track, out)
+}
+
+// Words that describe a mood or genre rather than an artist.
+var moodWords = map[string]bool{}
+
+func init() {
+	for _, w := range strings.Fields(`lofi lo fi chill chillhop jazz rock rap hip hop hiphop country pop edm workout gym
+		study studying sleep sleeping classical rnb r b soul funk blues reggae latin gospel indie metal punk
+		house techno trance dubstep dance party focus sad happy love romantic acoustic piano ambient oldies
+		alternative alt trap drill afrobeats kpop k christmas holiday summer winter road trip driving drive
+		throwback throwbacks hits top new old music songs vibes vibe beats tunes mix upbeat mellow relaxing
+		calm energetic hype motivation motivational instrumental 60s 70s 80s 90s 2000s 2010s 2020s
+		sixties seventies eighties nineties grunge emo folk bluegrass disco lounge coffee morning night
+		feel good feelgood rainy day background electronic orchestral soundtrack movie anime gaming`) {
+		moodWords[w] = true
+	}
+}
+
+func isMood(query string) bool {
+	words := strings.Fields(normalize(query))
+	for _, w := range words {
+		if !moodWords[w] {
+			return false
+		}
+	}
+	return len(words) > 0
+}
+
+// firstItem skips the null entries Spotify sometimes puts in search results.
+func firstItem(items []*Item) *Item {
+	for _, it := range items {
+		if it != nil && it.URI != "" {
+			return it
+		}
+	}
+	return nil
+}
+
+func artistMatches(name, query string) bool {
+	n := strings.TrimPrefix(normalize(name), "the ")
+	q := strings.TrimPrefix(normalize(query), "the ")
+	return n == q || strings.HasPrefix(n, q+" ") // "kendrick" -> Kendrick Lamar
+}
+
+// playSome handles "play some X": X is an artist ("some drake", "some kendrick")
+// or a mood/genre ("some lofi", "something chill"), played as a playlist.
+func (c *Client) playSome(ctx context.Context, query string, out io.Writer) error {
+	q := url.Values{"q": {query}, "type": {"artist,playlist"}, "limit": {"1"}, "market": {"from_token"}}
+	var r struct {
+		Artists struct {
+			Items []*Item `json:"items"`
+		} `json:"artists"`
+		Playlists struct {
+			Items []*Item `json:"items"`
+		} `json:"playlists"`
+	}
+	if err := c.do(ctx, http.MethodGet, "/search", q, nil, &r); err != nil {
+		return err
+	}
+	var artist, playlist *Item
+	artist = firstItem(r.Artists.Items)
+	playlist = firstItem(r.Playlists.Items)
+	pick := playlist
+	if artist != nil && (playlist == nil || (!isMood(query) && artistMatches(artist.Name, query))) {
+		pick = artist
+	}
+	if pick == nil {
+		return fmt.Errorf("couldn't find anything matching %q", query)
+	}
+	if err := c.playURI(ctx, pick.URI); err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "Playing %s.\n", pick.Describe())
+	return nil
+}
+
+// playSongBy handles "<title> by <artist>": an exact field search first, then
+// the whole phrase (so "stand by me" still works).
+func (c *Client) playSongBy(ctx context.Context, title, artist string, out io.Writer) error {
+	items, err := c.search(ctx, fmt.Sprintf("track:%q artist:%q", title, artist), "track", 1)
+	if err != nil {
+		return err
+	}
+	if len(items) == 0 {
+		return c.playSearch(ctx, title+" by "+artist, "track", out)
+	}
+	return c.playTrack(ctx, items[0], out)
+}
+
+// playTrack plays a song inside its album, so "next" keeps going.
+func (c *Client) playTrack(ctx context.Context, it *Item, out io.Writer) error {
+	var err error
+	if it.Album != nil && it.Album.URI != "" {
 		err = c.playerCmd(ctx, http.MethodPut, "/me/player/play", nil,
 			map[string]any{"context_uri": it.Album.URI, "offset": map[string]string{"uri": it.URI}})
-	default:
+	} else {
 		err = c.playURI(ctx, it.URI)
 	}
 	if err != nil {

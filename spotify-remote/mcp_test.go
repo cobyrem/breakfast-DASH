@@ -14,7 +14,7 @@ import (
 func mcpSession(t *testing.T, cfg Config, msgs ...string) map[float64]map[string]any {
 	t.Helper()
 	var out bytes.Buffer
-	if err := runMCP(cfg, strings.NewReader(strings.Join(msgs, "\n")+"\n"), &out); err != nil {
+	if err := runMCP(cfg, nil, strings.NewReader(strings.Join(msgs, "\n")+"\n"), &out); err != nil {
 		t.Fatal(err)
 	}
 	replies := map[float64]map[string]any{}
@@ -77,7 +77,7 @@ func TestMCPHandshakeListAndCall(t *testing.T) {
 		t.Errorf("initialize = %v", init)
 	}
 	tools := replies[2]["result"].(map[string]any)["tools"].([]any)
-	if len(tools) != 7 {
+	if len(tools) != 8 {
 		t.Errorf("tools = %d", len(tools))
 	}
 	for _, tl := range tools {

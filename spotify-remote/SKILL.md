@@ -5,6 +5,8 @@ description: Control the user's Spotify (playing on their iPhone, often in the c
 
 # Spotify car remote
 
+(Using a home server? Use the much shorter SKILL-LITE.md instead; see HOME-SERVER.md.)
+
 The `spot` program on this computer controls the Spotify app on the user's iPhone
 through Spotify's official Web API. Audio plays on the phone; `spot` is only the
 remote control.

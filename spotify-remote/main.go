@@ -20,12 +20,17 @@ Setup
   spot login [CLIENT_ID]        Log in once (saves a refresh token)
   spot login start [CLIENT_ID]  Two-step login for bots: print the link...
   spot login finish <ADDRESS>   ...then finish with the address the browser ended on
-  spot mcp                      Run as an MCP tool server (Grok Bot, Claude, ...)
-  spot serve [ADDR]             HTTP mode for other bots (default 127.0.0.1:8787)
+  spot mcp [--simple]           Run as an MCP tool server (Grok Bot, Claude, ...)
+                                --simple: one "spotify" tool that takes plain English
+  spot serve [ADDR]             HTTP server for your home machine (default 127.0.0.1:8787)
+
+Plain English (no AI needed)
+  spot say <request>            e.g. spot say "play some kendrick, skip, add this to gym"
+  spot say --dry-run <request>  Show how it was understood without doing it
 
 Playback
   spot status                   What's playing, on which device
-  spot play [SPOTIFY_LINK]      Resume, or play a Spotify link/URI
+  spot play [NAME|LINK]         Resume, or play an artist (exact name) or song
   spot pause | toggle
   spot next | prev
   spot shuffle [on|off]         No argument flips it
@@ -67,7 +72,8 @@ overridden with environment variables:
   SPOTIFY_CLIENT_ID     your app's Client ID (required)
   SPOTIFY_DEVICE        preferred device name, e.g. "iPhone" (optional)
   SPOTIFY_REDIRECT_URI  default http://127.0.0.1:8888/callback
-  SPOT_SERVE_TOKEN      shared secret for "spot serve" (required off-localhost)
+  SPOT_SERVE_TOKEN      access token for "spot serve" (made on first start)
+  SPOT_REMOTE_URL       send every command to a home server running "spot serve"
   SPOT_CONFIG_DIR       where config and token are kept
 `
 
@@ -77,6 +83,7 @@ type Config struct {
 	RedirectURI string
 	Device      string
 	ServeToken  string
+	RemoteURL   string
 	Dir         string
 }
 
@@ -96,18 +103,40 @@ func main() {
 	case "serve":
 		err = runServe(cfg, args[1:])
 	case "mcp":
-		err = runMCP(cfg, os.Stdin, os.Stdout)
-	default:
-		var c *Client
-		if c, err = newClient(cfg); err == nil {
-			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-			err = c.run(ctx, args, os.Stdout)
-			cancel()
+		err = runMCP(cfg, args[1:], os.Stdin, os.Stdout)
+	case "say":
+		if len(args) > 1 && args[1] == "--dry-run" { // show how words are understood; no Spotify calls
+			var steps [][]string
+			if steps, err = parseRequest(strings.Join(args[2:], " ")); err == nil {
+				fmt.Print(describeSteps(steps))
+			}
+			break
 		}
+		err = runCommand(cfg, args)
+	default:
+		err = runCommand(cfg, args)
 	}
 	if err != nil {
 		fail(err)
 	}
+}
+
+// runCommand runs one command here, or on the home server if SPOT_REMOTE_URL is set.
+func runCommand(cfg Config, args []string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if cfg.RemoteURL != "" {
+		text, err := runRemote(ctx, cfg, args)
+		if text != "" {
+			fmt.Println(text)
+		}
+		return err
+	}
+	c, err := newClient(cfg)
+	if err != nil {
+		return err
+	}
+	return c.run(ctx, args, os.Stdout)
 }
 
 func fail(err error) {
@@ -142,6 +171,7 @@ func loadConfig() (Config, error) {
 		RedirectURI: get("SPOTIFY_REDIRECT_URI", "http://127.0.0.1:8888/callback"),
 		Device:      get("SPOTIFY_DEVICE", ""),
 		ServeToken:  get("SPOT_SERVE_TOKEN", ""),
+		RemoteURL:   get("SPOT_REMOTE_URL", ""),
 		Dir:         dir,
 	}, nil
 }

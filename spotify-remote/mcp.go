@@ -17,9 +17,14 @@ import (
 // runMCP serves spot's commands as MCP tools over stdin/stdout (JSON-RPC 2.0,
 // one message per line). Grok Bot, Claude and other agents can add it as a
 // "custom stdio MCP server" with the command: spot mcp
-func runMCP(cfg Config, in io.Reader, out io.Writer) error {
+func runMCP(cfg Config, args []string, in io.Reader, out io.Writer) error {
 	log.SetOutput(io.Discard) // stdout carries protocol messages only
 	m := &mcpServer{cfg: cfg}
+	for _, a := range args {
+		if a == "--simple" {
+			m.simple = true
+		}
+	}
 	enc := json.NewEncoder(out)
 	rd := bufio.NewReaderSize(in, 1<<20)
 	for {
@@ -42,6 +47,7 @@ func runMCP(cfg Config, in io.Reader, out io.Writer) error {
 
 type mcpServer struct {
 	cfg    Config
+	simple bool    // expose one plain-English "spotify" tool (fewest tokens for the bot)
 	client *Client // created on first use, after login
 }
 
@@ -101,12 +107,16 @@ func (m *mcpServer) handle(line []byte) *rpcResponse {
 			"protocolVersion": p.ProtocolVersion,
 			"capabilities":    map[string]any{"tools": map[string]any{}},
 			"serverInfo":      map[string]any{"name": "spot", "version": "1.1.0"},
-			"instructions":    mcpInstructions,
+			"instructions":    m.instructions(),
 		}
 	case "ping":
 		resp.Result = map[string]any{}
 	case "tools/list":
-		resp.Result = map[string]any{"tools": mcpTools}
+		if m.simple {
+			resp.Result = map[string]any{"tools": []map[string]any{sayTool}}
+		} else {
+			resp.Result = map[string]any{"tools": append(append([]map[string]any{}, mcpTools...), sayTool)}
+		}
 	case "tools/call":
 		var p struct {
 			Name      string         `json:"name"`
@@ -120,7 +130,7 @@ func (m *mcpServer) handle(line []byte) *rpcResponse {
 		text, err := m.callTool(ctx, p.Name, p.Arguments)
 		cancel()
 		if err != nil {
-			text = err.Error()
+			text = strings.TrimSpace(text + "\n" + err.Error())
 		}
 		resp.Result = map[string]any{
 			"content": []map[string]any{{"type": "text", "text": strings.TrimSpace(text)}},
@@ -130,6 +140,22 @@ func (m *mcpServer) handle(line []byte) *rpcResponse {
 		resp.Error = &rpcError{-32601, "method not found: " + req.Method}
 	}
 	return resp
+}
+
+// sayTool takes the user's words as-is; spot works out what they mean.
+var sayTool = map[string]any{
+	"name":        "spotify",
+	"description": "Control the user's Spotify (plays on their phone). Pass their request word for word, e.g. \"play some kendrick, skip, add this to gym\". Reply with the result text only.",
+	"inputSchema": schema(map[string]any{"request": str("The user's words, unchanged.")}, "request"),
+}
+
+const simpleInstructions = `For any music or Spotify request, call the spotify tool once with the user's exact words, then reply with its text only.`
+
+func (m *mcpServer) instructions() string {
+	if m.simple {
+		return simpleInstructions
+	}
+	return mcpInstructions
 }
 
 const mcpInstructions = `Controls the user's Spotify, which plays on their iPhone, usually while driving.
@@ -348,6 +374,9 @@ func toolArgs(name string, a map[string]any) ([]string, error) {
 
 func (m *mcpServer) callTool(ctx context.Context, name string, a map[string]any) (string, error) {
 	if name == "spotify_login" {
+		if m.cfg.RemoteURL != "" {
+			return "", errors.New("Spotify login happens on your home server: run `spot login` there")
+		}
 		step, _ := a["step"].(string)
 		switch step {
 		case "start":
@@ -370,9 +399,21 @@ func (m *mcpServer) callTool(ctx context.Context, name string, a map[string]any)
 		}
 		return "", errors.New("step must be start or finish")
 	}
-	args, err := toolArgs(name, a)
-	if err != nil {
-		return "", err
+	var args []string
+	if name == "spotify" {
+		req, _ := a["request"].(string)
+		if strings.TrimSpace(req) == "" {
+			return "", errors.New("spotify needs the user's request")
+		}
+		args = []string{"say", req}
+	} else {
+		var err error
+		if args, err = toolArgs(name, a); err != nil {
+			return "", err
+		}
+	}
+	if m.cfg.RemoteURL != "" {
+		return runRemote(ctx, m.cfg, args)
 	}
 	c, err := m.getClient()
 	if err != nil {

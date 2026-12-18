@@ -11,6 +11,10 @@ Nothing extra is installed on the phone. Spotify only has to be open on it
 (CarPlay or Bluetooth is fine). `spot` is a remote control: it never plays
 audio itself.
 
+> **Using a lot of Grok Bot usage?** See [HOME-SERVER.md](HOME-SERVER.md): `spot` runs
+> at home and understands plain English itself, so Grok makes one tool call per
+> request instead of one per step.
+
 ## What you need
 
 - **Spotify Premium.** Playback control needs it, and since 2026 the account
@@ -155,6 +159,7 @@ so the service finds the token.
 
 | Say something like... | Command |
 |---|---|
+| anything, in plain English | `spot say "play some kendrick, skip, add this to gym"` |
 | "what's playing?" | `spot status` |
 | "play" / "resume" | `spot play` |
 | "pause" | `spot pause` |
@@ -163,6 +168,7 @@ so the service finds the token.
 | "shuffle on/off" | `spot shuffle on` / `spot shuffle off` / `spot shuffle` (flip) |
 | "repeat this song" / "repeat off" | `spot repeat track` / `all` / `off` |
 | "volume 40" / "louder" | `spot volume 40` / `up` / `down` (see iPhone notes) |
+| "play Kendrick Lamar" / "play Humble" | `spot play kendrick lamar` (an exact artist name plays the artist, otherwise the best song) |
 | "play Hey Jude" | `spot song hey jude` (the album keeps playing after it) |
 | "play some Drake" | `spot artist drake` |
 | "play the album Rumours" | `spot album rumours` |
